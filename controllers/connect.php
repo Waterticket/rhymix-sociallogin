@@ -604,7 +604,7 @@ class Connect extends Base
 		$isCheck = false;
 		if (($sns_info = UserModel::getMemberSnsById($serviceAccessData->profile['sns_id'], $service)) && $sns_info->member_srl)
 		{
-			if($sns_info->service_id == $serviceAccessData->profile['sns_id'])
+			if($sns_info->service_id == $serviceAccessData->profile['sns_id'] && $sns_info->member_srl == $this->user->member_srl)
 			{
 				$isCheck = true;
 			}
