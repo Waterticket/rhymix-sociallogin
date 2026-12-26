@@ -5,7 +5,6 @@
 		<action name="dispSocialloginConnectSns" class="Controllers\User" standalone="true"/>
 		<action name="dispSocialloginSnsProfile" class="Controllers\User" standalone="true"/>
 		<action name="procSocialloginSnsClear" class="Controllers\User" standalone="true"/>
-		<action name="procSocialloginSnsLinkage" class="Controllers\User" standalone="true"/>
 
 		<action name="procSocialloginCallback" class="Controllers\Connect" standalone="true" method="GET|POST" check_csrf="false">
 			<route route="callback/$service" priority="100" />

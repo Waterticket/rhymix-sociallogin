@@ -1,5 +1,4 @@
 <include target="_header.html" />
-<load target="../../module/tpl/js/module_list.js" />
 
 <form action="./" method="post" class="x_form-horizontal">
 	<input type="hidden" name="module" value="sociallogin" />
@@ -135,34 +134,6 @@
 				<label class="x_inline" for="use_for_phone_auth">
 					<input type="checkbox" name="use_for_phone_auth" id="use_for_phone_auth" value="Y" checked="checked"|cond="$config->use_for_phone_auth=='Y'" /> {$lang->about_use_for_phone_auth}
 				</label>
-			</div>
-		</div>
-		<div class="x_control-group">
-			<label class="x_control-label" for="sns_share_on_write">{$lang->sns_share_on_write}</label>
-			<div class="x_controls">
-				<label class="x_inline" for="sns_share_on_write">
-					<input type="checkbox" name="sns_share_on_write" id="sns_share_on_write" value="Y" checked="checked"|cond="$config->sns_share_on_write=='Y'" /> {$lang->about_sns_share_on_write}
-				</label>
-			</div>
-		</div>
-	</section>
-	<section class="section">
-		<h1>{$lang->sns_linkage}</h1>
-		<div class="x_control-group">
-			<label class="x_control-label" for="sns_linkage_module">{$lang->sns_linkage_module}</label>
-			<div class="x_controls">
-				<select name="linkage_module_target">
-					<option value="include">{$lang->include_linkage_module}</option>
-					<option value="exclude" selected="selected"|cond="$config->linkage_module_target=='exclude'">{$lang->exclude_linkage_module}</option>
-				</select>
-				
-				<input type="hidden" name="linkage_module_srl" id="linkage_module_srl" value="{$config->linkage_module_srl}" />
-				<select class="modulelist_selected" size="8" multiple="multiple" style="display:block;vertical-align:top;margin:5px 0"></select>
-				<a href="#" id="__module_srl_list_target_module_srl" class="x_btn moduleTrigger" data-multiple="true" style="margin:0 -5px 0 0;border-radius:2px 0 0 0px">{$lang->cmd_add}</a>
-				<button type="button" class="x_btn modulelist_del" style="border-radius:0 2px 2px 0">{$lang->cmd_delete}</button>
-				<script>
-					xe.registerApp(new xe.ModuleListManager('linkage_module_srl'));
-				</script>
 			</div>
 		</div>
 	</section>

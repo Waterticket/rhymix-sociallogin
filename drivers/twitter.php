@@ -139,15 +139,6 @@ class Twitter extends Base
 	}
 
 	/**
-	 * @brief 연동 체크 (SNS 연동 설정 전 연동 가능 여부를 체크)
-	 */
-	function checkLinkage()
-	{
-		// X는 연동 가능
-		return new \BaseObject();
-	}
-	
-	/**
 	 * @brief 프로필 확장 (가입시 추가 기입)
 	 */
 	function getProfileExtend()

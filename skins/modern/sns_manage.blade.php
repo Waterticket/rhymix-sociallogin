@@ -26,18 +26,6 @@
 			</div>
 			<div class="sl-item-actions">
 				@if ($sns_info)
-					<form action="./" method="post">
-						@csrf
-						<input type="hidden" name="module" value="sociallogin" />
-						<input type="hidden" name="act" value="procSocialloginSnsLinkage" />
-						<input type="hidden" name="mid" value="{{ $mid }}" />
-						<input type="hidden" name="error_return_url" value="{{ getRequestUriByServerEnviroment() }}" />
-						<input type="hidden" name="service" value="{{ $sns->service }}" />
-						<button type="submit" class="sl-switch" role="switch" aria-checked="{{ $sns->linkage === 'Y' ? 'true' : 'false' }}" aria-label="{{ $sns_name }} {{ $lang->linkage }}" title="{{ $lang->about_linkage_sns }}">
-							<span>{{ $lang->linkage }}</span>
-							<i aria-hidden="true"></i>
-						</button>
-					</form>
 					<form action="./" method="post" data-sl-confirm="{{ $lang->confirm_clear_sns_service }}">
 						@csrf
 						<input type="hidden" name="module" value="sociallogin" />

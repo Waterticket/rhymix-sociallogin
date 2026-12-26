@@ -89,23 +89,6 @@ abstract class Base
 		return [];
 	}
 
-	/**
-	 * @brief 연동 체크 (SNS 연동 설정 전 연동 가능 여부를 체크)
-	 */
-	public function checkLinkage()
-	{
-		// 기본적으로는 연동 불가 메세지
-		return new \BaseObject(-1, sprintf(\Context::getLang('msg_not_support_linkage_setting'), \Rhymix\Modules\Sociallogin\Base::getServiceName($this->service)));
-	}
-
-	/**
-	 * @brief SNS로 전송 (연동)
-	 */
-	public function post($args)
-	{
-		
-	}
-
 	public function getProfileImage()
 	{
 		return false;

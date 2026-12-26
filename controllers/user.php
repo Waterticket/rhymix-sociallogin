@@ -68,7 +68,6 @@ class User extends Base
 			}
 
 			$args->service = $val;
-			$args->linkage = $sns_info->linkage;
 
 			$sns_services[$key] = $args;
 		}
@@ -189,62 +188,6 @@ class User extends Base
 		Context::set('sns_services', $sns_services);
 
 		$this->setTemplateFile('sns_profile');
-	}
-	
-	/**
-	 * @brief SNS 연결
-	 **/
-	public function procSocialloginSnsLinkage()
-	{
-		if (!$this->user->isMember())
-		{
-			throw new Exception('msg_not_logged');
-		}
-
-		if (!$service = Context::get('service'))
-		{
-			throw new InvalidRequest;
-		}
-
-		if (!$oDriver = $this->getDriver($service))
-		{
-			throw new InvalidRequest;
-		}
-
-		if (!($sns_info = UserModel::getMemberSnsByService($service)) || !$sns_info->name)
-		{
-			throw new Exception('msg_not_linkage_sns_info');
-		}
-
-		// 토큰 넣기
-		$tokenData = Connect::setAvailableAccessToken($oDriver, $sns_info);
-
-		// 연동 체크
-		if (($check = $oDriver->checkLinkage()) && $check instanceof Object && !$check->toBool() && $sns_info->linkage != 'Y')
-		{
-			return $check;
-		}
-
-		$args = new \stdClass;
-		$args->service = $service;
-		$args->linkage = ($sns_info->linkage == 'Y') ? 'N' : 'Y';
-		$args->member_srl = Context::get('logged_info')->member_srl;
-
-		$output = executeQuery('sociallogin.updateMemberSns', $args);
-		if (!$output->toBool())
-		{
-			return $output;
-		}
-
-		// 로그 기록
-		$info = new \stdClass;
-		$info->sns = $service;
-		$info->linkage = $args->linkage;
-		self::logRecord($this->act, $info);
-
-		$this->setMessage('msg_success_linkage_sns');
-
-		$this->setRedirectUrl(getNotEncodedUrl('', 'mid', Context::get('mid'), 'act', 'dispSocialloginSnsManage'));
 	}
 	
 	/**

@@ -173,11 +173,6 @@ class Base extends \ModuleObject
 				$args->content = sprintf(lang('sns_connect_clear'), $info->sns);
 				break;
 
-			case 'procSocialloginSnsLinkage' :
-				$args->category = 'linkage';
-				$args->content = sprintf(lang('sns_connect_linkage'), $info->sns, $info->linkage);
-				break;
-
 			case 'dispSocialloginConnectSns' :
 				$args->category = 'auth_request';
 				$args->content = sprintf(lang('sns_connect_auth_request'), $info->sns);
@@ -202,11 +197,6 @@ class Base extends \ModuleObject
 					//TODO(BJRambo): Add to log for recheck
 				}
 
-				break;
-
-			case 'linkage' :
-				$args->category = 'linkage';
-				$args->content = sprintf(lang('sns_connect_document'), $info->sns, $info->title);
 				break;
 
 			case 'delete_member' :

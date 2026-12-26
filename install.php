@@ -14,7 +14,6 @@ class Install extends Base
 		array('member.insertMember', 'after', 'Controllers\EventHandlers', 'triggerAfterInsertMember'),
 		array('member.deleteMember', 'after', 'Controllers\EventHandlers', 'triggerAfterDeleteMember'),
 		array('member.getMemberMenu', 'after', 'Controllers\EventHandlers', 'triggerMemberMenu'),
-		array('document.insertDocument', 'after', 'Controllers\EventHandlers', 'triggerAfterInsertDocument'),
 	);
 
 	protected static $_delete_triggers = array(
@@ -25,10 +24,24 @@ class Install extends Base
 		array('member.deleteMember', 'after', 'controller', 'triggerDeleteMember'),
 		array('member.getMemberMenu', 'after', 'controller', 'triggerMemberMenu'),
 		array('document.insertDocument', 'after', 'controller', 'triggerInsertDocumentAfter'),
+		array('document.insertDocument', 'after', 'Controllers\EventHandlers', 'triggerAfterInsertDocument'),
 	);
 
 	public function moduleInstall()
 	{
+		// 최초 설치 시에만 modern 스킨을 기본으로 지정하고, 기존 설정이 있으면 건드리지 않음
+		if (!ModuleModel::getModuleConfig('sociallogin'))
+		{
+			$output = ModuleController::getInstance()->insertModuleConfig('sociallogin', (object)[
+				'skin' => 'modern',
+				'mskin' => 'modern',
+			]);
+			if (!$output->toBool())
+			{
+				return $output;
+			}
+		}
+
 		return new \BaseObject();
 	}
 

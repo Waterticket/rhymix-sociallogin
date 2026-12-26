@@ -219,9 +219,6 @@ class Admin extends Base
 			'sns_suspended_account',
 			'sns_keep_signed',
 			'use_for_phone_auth',
-			'sns_share_on_write',
-			'linkage_module_srl',
-			'linkage_module_target',
 		);
 
 		$config = self::getConfig();
