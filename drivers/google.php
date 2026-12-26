@@ -4,8 +4,9 @@ namespace Rhymix\Modules\Sociallogin\Drivers;
 
 class Google extends Base
 {
-	const GOOGLE_OAUTH2_URI = 'https://accounts.google.com/o/oauth2/';
-	const GOOGLE_PEOPLE_URI = 'https://people.googleapis.com/v1/people/';
+	const GOOGLE_AUTH_URI = 'https://accounts.google.com/o/oauth2/v2/auth';
+	const GOOGLE_OAUTH2_URI = 'https://oauth2.googleapis.com/';
+	const GOOGLE_USERINFO_URI = 'https://openidconnect.googleapis.com/v1/userinfo';
 
 	/**
 	 * @brief Auth 로그인 링크를 생성
@@ -14,15 +15,9 @@ class Google extends Base
 	 */
 	public function createAuthUrl(string $type = 'login'): string
 	{
-		// API 권한
-		$scope = array(
-			'https://www.googleapis.com/auth/userinfo.email',
-			'https://www.googleapis.com/auth/userinfo.profile',
-		);
-
 		// 요청 파라미터
 		$params = array(
-			'scope'         => implode(' ', $scope),
+			'scope'         => 'openid email profile',
 			'access_type'   => 'offline',
 			'response_type' => 'code',
 			'client_id'     => $this->config->google_client_id,
@@ -30,7 +25,7 @@ class Google extends Base
 			'state'         => $_SESSION['sociallogin_auth']['state'],
 		);
 
-		return self::GOOGLE_OAUTH2_URI . 'auth?' . http_build_query($params, '', '&');
+		return self::GOOGLE_AUTH_URI . '?' . http_build_query($params, '', '&');
 	}
 
 	/**
@@ -53,6 +48,11 @@ class Google extends Base
 			'client_secret' => $this->config->google_client_secret,
 			'redirect_uri'  => getNotEncodedFullUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback', 'service', 'google'),
 		));
+
+		if (empty($token['access_token']))
+		{
+			return new \BaseObject(-1, 'msg_errer_api_connect');
+		}
 
 		// 토큰 삽입
 		$accessValue['access'] = $token['access_token'];
@@ -77,34 +77,24 @@ class Google extends Base
 		}
 
 		// API 요청 : 프로필
-		$profile = $this->requestAPI(self::GOOGLE_PEOPLE_URI . 'me?personFields=names,emailAddresses&' . http_build_query(array(
-				'access_token' => $serviceAccessData->token['access'],
-			), '', '&'));
+		$profile = $this->requestAPI(self::GOOGLE_USERINFO_URI, array(), $serviceAccessData->token['access']);
 
 		// 프로필 데이터가 없다면 오류
-		if (empty($profile))
+		if (empty($profile['sub']))
 		{
 			return new \BaseObject(-1, 'msg_errer_api_connect');
 		}
 
 		// 이메일 주소
-		if ($profile['emailAddresses'])
+		if (!empty($profile['email']))
 		{
-			foreach ($profile['emailAddresses'] as $key => $val)
-			{
-				if ($val['metadata']['source']['type'] === 'ACCOUNT' && $val['value'])
-				{
-					$profileValue['email_address'] = $val['value'];
-
-					$profileArgs = $val;
-					break;
-				}
-			}
+			$profileValue['email_address'] = $profile['email'];
 		}
 
-		// ID, 이름, 프로필 이미지, 프로필 URL
-		$profileValue['sns_id'] = $profileArgs['metadata']['source']['id'];
-		$profileValue['user_name'] = $profile['names'][0]['displayName'];
+		// ID, 이름, 프로필 이미지 (이름과 이미지는 제공되지 않을 수 있음)
+		$profileValue['sns_id'] = $profile['sub'];
+		$profileValue['user_name'] = ($profile['name'] ?? '') ?: 'Google User';
+		$profileValue['profile_image'] = $profile['picture'] ?? '';
 		$profileValue['etc'] = $profile;
 
 		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('google', 'profile', $profileValue);
@@ -157,6 +147,11 @@ class Google extends Base
 		$returnTokenData['access'] = $token['access_token'];
 
 		return $returnTokenData;
+	}
+
+	function getProfileImage()
+	{
+		return \Rhymix\Modules\Sociallogin\Base::getDriverAuthData('google')->profile['profile_image'];
 	}
 
 	/**
@@ -237,7 +232,7 @@ class Google extends Base
 		$resource = \FileHandler::getRemoteResource(in_array($url, array(
 			'token',
 			'revoke'
-		)) ? self::GOOGLE_OAUTH2_URI . $url : $url, null, 3, empty($post) ? 'GET' : 'POST', null, array(), array(), $post);
+		)) ? self::GOOGLE_OAUTH2_URI . $url : $url, null, 3, empty($post) ? 'GET' : 'POST', null, $authorization ? array('Authorization' => 'Bearer ' . $authorization) : array(), array(), $post);
 		
 		return json_decode($resource, true);
 	}
