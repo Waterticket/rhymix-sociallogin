@@ -2,6 +2,7 @@
 
 namespace Rhymix\Modules\Sociallogin\Models;
 
+use Rhymix\Framework\Security;
 use Rhymix\Modules\Sociallogin\Base;
 
 /**
@@ -144,11 +145,27 @@ class Service extends Base
 	}
 
 	/**
-	 * 새 OpenID Connect 제공자의 서비스 키 (oidc, oidc_2, oidc_3 ...)
+	 * 새 OpenID Connect 제공자의 서비스 키 (oidc_ 뒤에 임의의 문자열)
 	 *
-	 * 삭제한 제공자의 키를 다시 사용하면 기존 회원 연결이 새 제공자의 다른 사람과 일치할 수 있으므로, 연결 기록이 남아 있는 키는 건너뜀
+	 * 화면을 새로고침해도 이미 복사한 Redirect URI가 바뀌지 않도록, 저장하기 전까지는 세션에 보관한 키를 다시 사용
 	 */
-	public static function getNextOidcKey(): string
+	public static function getNewOidcKey(): string
+	{
+		$used = self::getUsedOidcKeys();
+		$service = $_SESSION['sociallogin_new_oidc_key'] ?? null;
+		while (!OidcProvider::isValidKey($service) || in_array($service, $used, true))
+		{
+			$service = 'oidc_' . Security::getRandom(12, 'hex');
+		}
+		return $_SESSION['sociallogin_new_oidc_key'] = $service;
+	}
+
+	/**
+	 * 새 제공자에 사용할 수 없는 서비스 키 목록
+	 *
+	 * 삭제한 제공자의 키를 다시 사용하면 기존 회원 연결이 새 제공자의 다른 사람과 일치할 수 있으므로, 연결 기록이 남아 있는 키도 포함
+	 */
+	public static function getUsedOidcKeys(): array
 	{
 		$used = array_keys(OidcProvider::getList());
 		foreach (['sociallogin.getServiceMemberCounts', 'sociallogin.getSnsUserServices'] as $query_id)
@@ -160,13 +177,7 @@ class Service extends Base
 			}
 			$used = array_merge($used, array_column($output->data ?: [], 'service'));
 		}
-
-		$service = 'oidc';
-		for ($i = 2; in_array($service, $used, true); $i++)
-		{
-			$service = 'oidc_' . $i;
-		}
-		return $service;
+		return $used;
 	}
 
 	/**

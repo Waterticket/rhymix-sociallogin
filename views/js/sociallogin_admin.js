@@ -89,10 +89,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 	const wizard = root.querySelector('[data-wizard]');
 	if (wizard) {
-		initWizard(wizard);
-	}
-	if (document.getElementById('oidc_discover')) {
-		initOidcForm();
+		initWizard(wizard, document.getElementById('oidc_discover') ? initOidcForm(wizard) : null);
 	}
 	const serviceTest = document.getElementById('service_test');
 	if (serviceTest) {
@@ -104,7 +101,7 @@ document.addEventListener('DOMContentLoaded', function() {
 	}
 
 	/* 단계별 입력 */
-	function initWizard(form) {
+	function initWizard(form, verifyIssuer) {
 		const isNew = form.dataset.new === 'Y';
 		const steps = Array.from(form.querySelectorAll('[data-step]'));
 		const tabs = Array.from(form.querySelectorAll('[data-goto]'));
@@ -164,6 +161,20 @@ document.addEventListener('DOMContentLoaded', function() {
 			for (let i = current; i < index; i++) {
 				if (!validate(i)) {
 					return;
+				}
+				if (verifyIssuer && steps[i].querySelector('#oidc_discover')) {
+					const verified = verifyIssuer(function() {
+						// 확인하는 동안 다른 단계로 이동했다면 그대로 둠
+						if (current === i) {
+							goTo(index);
+						}
+					});
+					if (!verified) {
+						if (current !== i) {
+							move(i);
+						}
+						return;
+					}
 				}
 			}
 			move(index);
@@ -298,12 +309,36 @@ document.addEventListener('DOMContentLoaded', function() {
 		}
 	}
 
-	/* OpenID Connect */
-	function initOidcForm() {
+	/* OpenID Connect. 발급자를 확인하는 함수를 반환 */
+	function initOidcForm(form) {
 		const button = document.getElementById('oidc_discover');
 		const issuer = document.getElementById('oidc_issuer');
 		const discoveryUrl = document.getElementById('oidc_discovery_url');
 		const result = document.getElementById('oidc_discover_result');
+		const endpoints = Array.from(document.querySelectorAll('#oidc_manual_endpoints [data-endpoint]'));
+		const addressInputs = [issuer, discoveryUrl].concat(endpoints);
+		// 저장된 주소를 바꾸지 않았다면 제공자에 장애가 있어도 다른 설정을 바꿀 수 있도록 확인하지 않음
+		const savedAddress = form.dataset.new === 'Y' ? null : getAddress('defaultValue');
+		let verifiedAddress = null;
+		let onVerified = null;
+
+		function getAddress(property) {
+			return JSON.stringify(addressInputs.map(function(input) {
+				return input[property];
+			}));
+		}
+
+		// 제공자 정보 주소를 발급자에 입력했는지 확인 (OidcProvider::_isDiscoveryUrl()과 같은 기준)
+		function isDiscoveryUrl(url) {
+			return url.includes('/.well-known/') || url.includes('?');
+		}
+
+		// 필수 엔드포인트를 모두 직접 지정하면 제공자 정보를 조회하지 않음 (OidcProvider::getMetadata()와 같은 기준)
+		function isManual() {
+			return discoveryUrl.value === '' && issuer.value !== '' && !isDiscoveryUrl(issuer.value) && endpoints.every(function(input) {
+				return input.value !== '' || !['authorization_endpoint', 'token_endpoint', 'jwks_uri'].includes(input.dataset.endpoint);
+			});
+		}
 
 		function showResult(message, isError) {
 			result.textContent = message;
@@ -321,15 +356,28 @@ document.addEventListener('DOMContentLoaded', function() {
 			issuer.required = discoveryUrl.value === '';
 		});
 
-		button.addEventListener('click', function() {
+		function discover() {
+			const address = getAddress('value');
 			button.disabled = true;
-			result.hidden = true;
+			showResult(result.dataset.checking, false);
 
 			Rhymix.ajax('sociallogin.procSocialloginAdminOidcDiscover', {
 				issuer: issuer.value,
 				discovery_url: discoveryUrl.value
 			}, function(data) {
 				button.disabled = false;
+				// 확인하는 동안 주소를 바꿨다면 이전 주소의 결과는 사용하지 않음
+				if (address !== getAddress('value')) {
+					result.hidden = true;
+					return;
+				}
+
+				// 다음 단계로 이동하는 중이면 입력한 발급자를 다른 값으로 바꾸고 지나가지 않도록 중단
+				const callback = onVerified;
+				if (callback && issuer.value !== '' && !isDiscoveryUrl(issuer.value) && issuer.value.replace(/\/+$/, '') !== data.metadata.issuer.replace(/\/+$/, '')) {
+					showResult(result.dataset.mismatch, true);
+					return;
+				}
 
 				// 발급자 주소에서 유추할 수 없는 주소로 조회했다면 로그인할 때도 같은 주소를 사용하도록 저장
 				const metadata = data.metadata;
@@ -340,14 +388,26 @@ document.addEventListener('DOMContentLoaded', function() {
 				issuer.classList.remove('is-invalid');
 
 				// 직접 지정한 값으로 저장되지 않도록 조회한 엔드포인트는 안내 문구로만 표시
-				document.querySelectorAll('#oidc_manual_endpoints [data-endpoint]').forEach(function(input) {
+				endpoints.forEach(function(input) {
 					input.placeholder = metadata[input.dataset.endpoint] || '';
 				});
 				showResult(result.dataset.success, false);
+				verifiedAddress = getAddress('value');
+				if (callback) {
+					callback();
+				}
 			}, function(data) {
 				button.disabled = false;
+				if (address !== getAddress('value')) {
+					result.hidden = true;
+					return;
+				}
 				showResult(getErrorMessage(data, button), true);
 			});
+		}
+		button.addEventListener('click', function() {
+			onVerified = null;
+			discover();
 		});
 
 		// 공개 클라이언트(none)는 Client Secret을 사용하지 않고 PKCE를 항상 사용
@@ -402,5 +462,17 @@ document.addEventListener('DOMContentLoaded', function() {
 				}
 			});
 		});
+
+		// 확인이 필요 없거나 이미 확인했으면 true를 반환하고, 아니면 확인에 성공한 후 callback을 호출
+		return function(callback) {
+			if (isManual() || [savedAddress, verifiedAddress].includes(getAddress('value'))) {
+				return true;
+			}
+			onVerified = callback;
+			if (!button.disabled) {
+				discover();
+			}
+			return false;
+		};
 	}
 });

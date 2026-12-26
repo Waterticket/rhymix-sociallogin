@@ -56,7 +56,7 @@ class Admin extends Base
 		$service = strval(Context::get('service'));
 		if ($service === Service::NEW_OIDC)
 		{
-			$service = Service::getNextOidcKey();
+			$service = Service::getNewOidcKey();
 		}
 		elseif (!self::isSupportedService($service))
 		{
@@ -225,7 +225,7 @@ class Admin extends Base
 		{
 			throw new \Rhymix\Framework\Exceptions\InvalidRequest;
 		}
-		if ($is_new && ($is_oidc ? $service !== Service::getNextOidcKey() : Service::isRegistered($service)))
+		if ($is_new && ($is_oidc ? in_array($service, Service::getUsedOidcKeys(), true) : Service::isRegistered($service)))
 		{
 			throw new Exception('sociallogin.msg_service_already_added');
 		}
@@ -451,6 +451,12 @@ class Admin extends Base
 		if ($provider->client_secret === '' && $provider->token_endpoint_auth_method !== 'none')
 		{
 			throw new Exception(sprintf(lang('sociallogin.msg_service_field_required'), 'Client Secret'));
+		}
+
+		// 인증 서버 주소를 새로 입력하거나 바꿨다면 연결할 수 있는지 확인. 제공자에 장애가 있어도 다른 설정은 바꿀 수 있도록 주소가 그대로이면 확인하지 않음
+		if (array_diff_assoc(array_intersect_key((array)$provider, array_flip(array_merge(['issuer', 'discovery_url'], OidcProvider::ENDPOINTS))), (array)$current))
+		{
+			OidcProvider::getMetadata($provider);
 		}
 
 		$upload_error = $args->icon_upload['error'] ?? UPLOAD_ERR_NO_FILE;

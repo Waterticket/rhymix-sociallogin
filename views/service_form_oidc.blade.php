@@ -50,7 +50,7 @@
 					<input type="url" name="issuer" id="oidc_issuer" class="sla-input is-code" value="{{ $oidc_provider->issuer|escape }}" placeholder="https://" aria-describedby="oidc_issuer_help" @required($oidc_provider->discovery_url === '') />
 					<button type="button" class="sla-btn" id="oidc_discover" data-failed="{{ $lang->msg_oidc_discovery_failed }}">{{ $lang->cmd_oidc_discover }}</button>
 				</div>
-				<p id="oidc_discover_result" class="sla-alert" role="status" data-success="{{ $lang->msg_oidc_discovered }}" hidden></p>
+				<p id="oidc_discover_result" class="sla-alert" role="status" data-success="{{ $lang->msg_oidc_discovered }}" data-checking="{{ $lang->msg_oidc_discovering }}" data-mismatch="{{ $lang->msg_oidc_issuer_mismatch }}" hidden></p>
 				<p class="sla-help" id="oidc_issuer_help">{{ $lang->about_oidc_issuer }}</p>
 			</div>
 			<details id="oidc_manual_endpoints" class="sla-details" @if ($has_manual_endpoints) open @endif>
