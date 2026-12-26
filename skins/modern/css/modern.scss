@@ -398,23 +398,29 @@ body.color_scheme_dark .sl-modern {
 	height: 40px;
 	border-radius: 10px;
 
-	svg {
+	svg,
+	img {
 		display: block;
 		width: 20px;
 		height: 20px;
+		object-fit: contain;
 	}
 }
 
 .sl-modern .sl-icon-naver,
 .sl-modern .sl-login-naver {
-	background: #03c75a;
+	background: #03a94d;
 	color: #ffffff;
 }
 
 .sl-modern .sl-icon-kakao,
 .sl-modern .sl-login-kakao {
 	background: #fee500;
-	color: #191600;
+	color: #000000;
+}
+
+.sl-modern .sl-login-kakao > span:last-child {
+	color: rgba(0, 0, 0, 0.85);
 }
 
 .sl-modern .sl-icon-twitter,
@@ -441,7 +447,18 @@ body.color_scheme_dark .sl-modern {
 	height: 16px;
 }
 
-// 인증 버튼
+.sl-modern .sl-icon-twitter svg {
+	width: 18px;
+	height: 18px;
+}
+
+// 여백이 포함된 로고 파일이므로 높이를 버튼 높이와 같게 유지
+.sl-modern .sl-icon-apple svg {
+	width: auto;
+	height: 40px;
+}
+
+// 인증 버튼 (높이와 글자 크기는 각 업체의 버튼 규격에 맞춘 값)
 .sl-modern .sl-login-list {
 	display: grid;
 	gap: 10px;
@@ -452,10 +469,12 @@ body.color_scheme_dark .sl-modern {
 	position: relative;
 	align-items: center;
 	justify-content: center;
-	min-height: 50px;
-	padding: 8px 52px;
+	min-height: 44px;
+	padding: 4px 52px;
 	border-radius: 12px;
-	font-weight: 600;
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 20px;
 	text-align: center;
 	text-decoration: none;
 	transition: opacity 0.15s;
@@ -466,10 +485,23 @@ body.color_scheme_dark .sl-modern {
 
 	.sl-icon {
 		position: absolute;
-		left: 6px;
+		left: 8px;
 		background: none;
 		box-shadow: none;
 	}
+
+	.sl-icon-kakao svg {
+		width: 15px;
+		height: 15px;
+	}
+
+	.sl-icon-apple svg {
+		height: 44px;
+	}
+}
+
+.sl-modern .sl-login-google {
+	font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', sans-serif;
 }
 
 // 연결된 서비스 목록

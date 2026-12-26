@@ -131,12 +131,11 @@ class Naver extends Base
 		}
 
 		// API 요청 : 토큰 파기
-		$this->requestAPI('token', array(
-			'access_token'     => $access_token,
-			'grant_type'       => 'delete',
-			'client_id'        => $this->config->naver_client_id,
-			'client_secret'    => $this->config->naver_client_secret,
-			'service_provider' => 'NAVER',
+		$this->requestAPI('revoke', array(
+			'token'           => $access_token,
+			'token_type_hint' => 'access_token',
+			'client_id'       => $this->config->naver_client_id,
+			'client_secret'   => $this->config->naver_client_secret,
 		));
 	}
 
@@ -227,7 +226,7 @@ class Naver extends Base
 			$headers['Authorization'] = 'Bearer ' . $authorization;
 		}
 
-		$response = \Rhymix\Framework\HTTP::request(($url == 'token') ? self::NAVER_OAUTH2_URI . 'token' : $url, empty($post) ? 'GET' : 'POST', $post, $headers, [], ['timeout' => 3]);
+		$response = \Rhymix\Framework\HTTP::request(in_array($url, ['token', 'revoke'], true) ? self::NAVER_OAUTH2_URI . $url : $url, empty($post) ? 'GET' : 'POST', $post, $headers, [], ['timeout' => 3]);
 
 		return $response->getStatusCode() === 200 ? json_decode(strval($response->getBody()), true) : null;
 	}
