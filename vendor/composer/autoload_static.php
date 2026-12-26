@@ -58,8 +58,7 @@ class ComposerStaticInite1ee8013aef2ef31ef04bc721a65b6cb
         'League\\OAuth2\\Client\\' => 
         array (
             0 => __DIR__ . '/..' . '/league/oauth2-client/src',
-            1 => __DIR__ . '/..' . '/league/oauth2-github/src',
-            2 => __DIR__ . '/..' . '/patrickbussmann/oauth2-apple/src',
+            1 => __DIR__ . '/..' . '/patrickbussmann/oauth2-apple/src',
         ),
         'Lcobucci\\JWT\\' => 
         array (

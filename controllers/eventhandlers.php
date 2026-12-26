@@ -106,7 +106,8 @@ class EventHandlers extends Base
 		{
 			$sns_id[] = '[' . $val->service . '] ' . $val->service_id;
 
-			if (!$oDriver = $this->getDriver($val->service))
+			// 지원이 종료된 서비스는 토큰 파기 없이 연결 정보만 삭제
+			if (!in_array($val->service, self::$default_services, true) || !$oDriver = $this->getDriver($val->service))
 			{
 				continue;
 			}

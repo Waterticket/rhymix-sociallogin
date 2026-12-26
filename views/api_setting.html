@@ -4,31 +4,6 @@
 	<input type="hidden" name="act" value="procSocialloginAdminSettingApi" />
 	<input type="hidden" name="xe_validator_id" value="modules/sociallogin/views/api_setting/1" />
 	<section class="section">
-		<h1>Facebook API</h1>
-		<div class="x_control-group">
-			<label class="x_control-label" for="facebook_app_id">App ID</label>
-			<div class="x_controls">
-				<input type="text" name="facebook_app_id" id="facebook_app_id" value="{$config->facebook_app_id}" />
-				<a href="#facebook_app_id_help" class="x_icon-question-sign" data-toggle>{$lang->help}</a>
-				<p id="facebook_app_id_help" class="x_help-block" hidden>{$lang->about_facebook_app_id}</p>
-			</div>
-		</div>
-		<div class="x_control-group">
-			<label class="x_control-label" for="facebook_app_secret">App Secret</label>
-			<div class="x_controls">
-				<input type="text" name="facebook_app_secret" id="facebook_app_secret" value="{$config->facebook_app_secret}" />
-				<a href="#facebook_app_secret_help" class="x_icon-question-sign" data-toggle>{$lang->help}</a>
-				<p id="facebook_app_secret_help" class="x_help-block" hidden>{$lang->about_facebook_app_secret}</p>
-			</div>
-		</div>
-		<div class="x_control-group">
-			<label class="x_control-label">Redirect URL</label>
-			<div class="x_controls">
-				{getNotEncodedFullUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback','service','facebook')}
-			</div>
-		</div>
-	</section>
-	<section class="section">
 		<h1>Google API</h1>
 		<div class="x_control-group">
 			<label class="x_control-label" for="google_client_id">Client ID</label>
@@ -92,57 +67,6 @@
 			<label class="x_control-label">Redirect Path</label>
 			<div class="x_controls">
 				{getNotEncodedUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback','service','kakao')}
-			</div>
-		</div>
-	</section>
-	<section class="section">
-		<h1>Discord API</h1>
-		<div class="x_control-group">
-			<label class="x_control-label" for="naver_client_id">Client ID</label>
-			<div class="x_controls">
-				<input type="text" name="discord_client_id" id="discord_client_id" value="{$config->discord_client_id}" />
-				<a href="#discord_client_id_help" class="x_icon-question-sign" data-toggle>{$lang->help}</a>
-				<p id="discord_client_id_help" class="x_help-block" hidden>{$lang->about_discord_client_id}</p>
-			</div>
-		</div>
-		<div class="x_control-group">
-			<label class="x_control-label" for="discord_client_secret">Client Secret</label>
-			<div class="x_controls">
-				<input type="text" name="discord_client_secret" id="discord_client_secret" value="{$config->discord_client_secret}" />
-				<a href="#discord_client_secret_help" class="x_icon-question-sign" data-toggle>{$lang->help}</a>
-				<p id="discord_client_secret_help" class="x_help-block" hidden>{$lang->about_discord_client_secret}</p>
-			</div>
-		</div>
-		<div class="x_control-group">
-			<label class="x_control-label">Callback URL</label>
-			<div class="x_controls">
-				{getNotEncodedFullUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback','service','discord')}
-			</div>
-		</div>
-	</section>
-
-	<section class="section">
-		<h1>Github API</h1>
-		<div class="x_control-group">
-			<label class="x_control-label" for="github_client_id">Client ID</label>
-			<div class="x_controls">
-				<input type="text" name="github_client_id" id="github_client_id" value="{$config->github_client_id}" />
-				<a href="#github_client_id_help" class="x_icon-question-sign" data-toggle>{$lang->help}</a>
-				<p id="github_client_id_help" class="x_help-block" hidden>{$lang->about_github_client_id}</p>
-			</div>
-		</div>
-		<div class="x_control-group">
-			<label class="x_control-label" for="github_client_secret">Client Secret</label>
-			<div class="x_controls">
-				<input type="text" name="github_client_secret" id="github_client_secret" value="{$config->github_client_secret}" />
-				<a href="#github_client_secret_help" class="x_icon-question-sign" data-toggle>{$lang->help}</a>
-				<p id="github_client_secret_help" class="x_help-block" hidden>{$lang->about_github_client_secret}</p>
-			</div>
-		</div>
-		<div class="x_control-group">
-			<label class="x_control-label">Redirect Path</label>
-			<div class="x_controls">
-				{getNotEncodedFullUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback','service','github')}
 			</div>
 		</div>
 	</section>
@@ -220,40 +144,6 @@
 			<label class="x_control-label">Apple {$lang->how_to_setting}</label>
 			<div class="x_controls">
 				<p class="x_help-block">{$lang->about_apple_setting}</p>
-			</div>
-		</div>
-	</section>
-
-	<section class="section">
-		<h1>Tiktok API</h1>
-		<div class="x_control-group">
-			<label class="x_control-label" for="tiktok_app_id">App ID</label>
-			<div class="x_controls">
-				<input type="text" name="tiktok_app_id" id="tiktok_app_id" value="{$config->tiktok_app_id}" />
-				<a href="#tiktok_app_id_help" class="x_icon-question-sign" data-toggle>{$lang->help}</a>
-				<p id="tiktok_app_id_help" class="x_help-block" hidden>{$lang->about_tiktok_app_id}</p>
-			</div>
-		</div>
-		<div class="x_control-group">
-			<label class="x_control-label" for="tiktok_client_key">Client key</label>
-			<div class="x_controls">
-				<input type="text" name="tiktok_client_key" id="tiktok_client_key" value="{$config->tiktok_client_key}" />
-				<a href="#tiktok_client_key_help" class="x_icon-question-sign" data-toggle>{$lang->help}</a>
-				<p id="tiktok_client_key_help" class="x_help-block" hidden>{$lang->about_tiktok_client_key}</p>
-			</div>
-		</div>
-		<div class="x_control-group">
-			<label class="x_control-label" for="tiktok_client_secret">Client Secret</label>
-			<div class="x_controls">
-				<input type="text" name="tiktok_client_secret" id="tiktok_client_secret" value="{$config->tiktok_client_secret}" />
-				<a href="#tiktok_client_secret_help" class="x_icon-question-sign" data-toggle>{$lang->help}</a>
-				<p id="tiktok_client_secret_help" class="x_help-block" hidden>{$lang->about_tiktok_client_secret}</p>
-			</div>
-		</div>
-		<div class="x_control-group">
-			<label class="x_control-label">Redirect Path</label>
-			<div class="x_controls">
-				{getNotEncodedFullUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback','service','tiktok')}
 			</div>
 		</div>
 	</section>

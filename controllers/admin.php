@@ -134,23 +134,14 @@ class Admin extends Base
 		$config_names = array(
 			'twitter_consumer_key',
 			'twitter_consumer_secret',
-			'facebook_app_id',
-			'facebook_app_secret',
 			'google_client_id',
 			'google_client_secret',
 			'naver_client_id',
 			'naver_client_secret',
 			'kakao_client_id',
-			'discord_client_id',
-			'discord_client_secret',
-			'github_client_id',
-			'github_client_secret',
 			'apple_client_id',
 			'apple_team_id',
 			'apple_file_key',
-			'tiktok_app_id',
-			'tiktok_client_key',
-			'tiktok_client_secret',
 		);
 
 		$config = self::getConfig();

@@ -92,15 +92,6 @@
       ),
       'reference' => '2334c249907190c132364f5dae0287ab8666aa19',
     ),
-    'league/oauth2-github' => 
-    array (
-      'pretty_version' => '2.0.0',
-      'version' => '2.0.0.0',
-      'aliases' => 
-      array (
-      ),
-      'reference' => 'e63d64f3ec167c09232d189c6b0c397458a99357',
-    ),
     'paragonie/random_compat' => 
     array (
       'pretty_version' => 'v9.99.100',

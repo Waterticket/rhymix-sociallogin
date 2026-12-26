@@ -11,14 +11,10 @@ class Base extends \ModuleObject
 
 	public static $default_services = array(
 		'twitter',
-		'facebook',
 		'google',
 		'naver',
 		'kakao',
-		'discord',
-		'github',
 		'apple',
-		'tiktok',
 	);
 
 	public static function getConfig()
@@ -57,6 +53,9 @@ class Base extends \ModuleObject
 				$config->sns_services = [];
 			}
 
+			// 지원이 종료된 서비스가 기존 설정에 남아 있어도 무시
+			$config->sns_services = array_values(array_intersect($config->sns_services, self::$default_services));
+
 			if (empty($config->sns_input_add_info))
 			{
 				$config->sns_input_add_info = [];
@@ -75,6 +74,11 @@ class Base extends \ModuleObject
 	 */
 	public static function getDriver(string $driver_name): Drivers\Base
 	{
+		if (!in_array($driver_name, self::$default_services, true))
+		{
+			throw new \Rhymix\Framework\Exceptions\InvalidRequest;
+		}
+
 		$class_name = '\\Rhymix\\Modules\\Sociallogin\\Drivers\\' . ucfirst($driver_name);
 		return $class_name::getInstance();
 	}
