@@ -18,15 +18,20 @@ class Service extends Base
 	public const NEW_OIDC = 'new_oidc';
 
 	/**
-	 * 추가 화면에 표시할 설정 매뉴얼 주소. 비어 있으면 매뉴얼 버튼을 표시하지 않음
+	 * 전체 매뉴얼 주소
+	 */
+	public const MANUAL_INDEX_URL = 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/README.md';
+
+	/**
+	 * 추가 화면에 표시할 등록 매뉴얼 주소. 비어 있으면 매뉴얼 버튼을 표시하지 않음
 	 */
 	public const MANUAL_URLS = [
-		'google' => '',
-		'naver' => '',
-		'kakao' => '',
-		'twitter' => '',
-		'apple' => '',
-		'oidc' => '',
+		'google' => 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/google.md',
+		'naver' => 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/naver.md',
+		'kakao' => 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/kakao.md',
+		'twitter' => 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/x.md',
+		'apple' => 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/apple.md',
+		'oidc' => 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/openid-connect.md',
 	];
 
 	/**

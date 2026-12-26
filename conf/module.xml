@@ -46,9 +46,9 @@
 		<action name="dispSocialloginAdminSettingApi" class="Controllers\Admin" menu_name="sociallogin"/>
 		<action name="dispSocialloginAdminServiceForm" class="Controllers\Admin" menu_name="sociallogin"/>
 		<action name="dispSocialloginAdminServiceTest" class="Controllers\Admin" menu_name="sociallogin"/>
-		<action name="dispSocialloginAdminSetting" class="Controllers\Admin" menu_name="sociallogin"/>
+		<action name="dispSocialloginAdminSetting" class="Controllers\Admin" menu_name="sociallogin" admin_index="true" menu_index="true"/>
 		<action name="dispSocialloginAdminLogRecord" class="Controllers\Admin" menu_name="sociallogin"/>
-		<action name="dispSocialloginAdminSnsList" class="Controllers\Admin" admin_index="true" menu_name="sociallogin" menu_index="true"/>
+		<action name="dispSocialloginAdminSnsList" class="Controllers\Admin" menu_name="sociallogin"/>
 		<action name="dispSocialloginAdminMigration" class="Controllers\Admin" menu_index="sociallogin" />
 
 		<action name="procSocialloginAdminSaveService" class="Controllers\Admin" />

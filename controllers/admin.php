@@ -53,6 +53,7 @@ class Admin extends Base
 			$service_choices[$service] = (object)['title' => self::getServiceName($service), 'is_added' => isset($service_list[$service])];
 		}
 		Context::set('service_choices', $service_choices);
+		Context::set('manual_index_url', Service::MANUAL_INDEX_URL);
 
 		$this->setTemplateFile('service_list');
 	}

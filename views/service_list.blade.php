@@ -6,7 +6,7 @@
 	<div class="sla-title">
 		<div>
 			<h2>{{ $lang->service_setting }}</h2>
-			<p>{{ $lang->about_service_setting }}</p>
+			<p>{{ $lang->about_service_setting }} <a href="{{ $manual_index_url }}" target="_blank" rel="noopener noreferrer">{{ $lang->cmd_open_manual_index }}</a></p>
 		</div>
 		@if ($service_list)
 			<button type="button" class="sla-btn is-primary" data-dialog="service_picker">{{ $lang->cmd_add_service }}</button>
