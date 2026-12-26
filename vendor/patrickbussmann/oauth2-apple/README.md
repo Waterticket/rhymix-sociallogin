@@ -1,7 +1,6 @@
 # Sign in with Apple ID Provider for OAuth 2.0 Client
 [![Latest Version](https://img.shields.io/github/release/patrickbussmann/oauth2-apple.svg?style=flat-square)](https://github.com/patrickbussmann/oauth2-apple/releases)
 [![Software License](https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square)](LICENSE.md)
-[![Build Status](https://img.shields.io/travis/patrickbussmann/oauth2-apple/main.svg?style=flat-square)](https://travis-ci.org/patrickbussmann/oauth2-apple)
 [![Coverage Status](https://img.shields.io/scrutinizer/coverage/g/patrickbussmann/oauth2-apple.svg?style=flat-square)](https://scrutinizer-ci.com/g/patrickbussmann/oauth2-apple/code-structure)
 [![Quality Score](https://img.shields.io/scrutinizer/g/patrickbussmann/oauth2-apple.svg?style=flat-square)](https://scrutinizer-ci.com/g/patrickbussmann/oauth2-apple)
 [![codecov](https://codecov.io/gh/patrickbussmann/oauth2-apple/branch/main/graph/badge.svg?token=TN3ZNVHUXV)](https://codecov.io/gh/patrickbussmann/oauth2-apple)
@@ -17,6 +16,14 @@ https://developer.apple.com/documentation/signinwithapplerestapi
 If you request email address or name please note that you'll get this only in your first login.
 When you log in a second time you will only get the user id - nothing more.
 Maybe Apple changes this sometime.
+
+The name is taken from the `user` field Apple posts on the first login. This field is not signed,
+so use it for display only. User id and email always come from the signed ID token
+(`$user->getId()`, `$user->getEmail()`), never from the `user` field.
+
+If you create an `AppleAccessToken` yourself (e.g. from an ID token of your iOS app),
+pass your client ID as third argument so the `aud` claim is checked:
+`new AppleAccessToken($keys, $options, 'com.example.app')`.
 
 ## Installation
 

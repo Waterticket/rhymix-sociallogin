@@ -1,106 +1,71 @@
-<?php namespace League\OAuth2\Client\Provider;
+<?php
+
+declare(strict_types=1);
+
+namespace League\OAuth2\Client\Provider;
 
 use League\OAuth2\Client\Tool\ArrayAccessorTrait;
 
-/**
- * @property array $response
- * @property string $uid
- */
 class AppleResourceOwner extends GenericResourceOwner
 {
     use ArrayAccessorTrait;
 
-    /**
-     * Raw response
-     *
-     * @var array
-     */
     protected $response = [];
 
-    /**
-     * @var string|null
-     */
-    private $email;
+    private ?string $email;
 
-    /**
-     * @var boolean true when its private relay from apple else the user mail address
-     */
-    private $isPrivateEmail;
+    /* true when it's a private relay from apple else the user mail address */
+    private bool $isPrivateEmail;
 
     /**
      * Gets resource owner attribute by key. The key supports dot notation.
-     *
-     * @param string $key
-     *
-     * @return mixed
      */
-    public function getAttribute($key)
+    public function getAttribute(string $key): mixed
     {
-        return $this->getValueByKey($this->response, (string) $key);
+        return $this->getValueByKey($this->response, $key);
+    }
+
+    public function getFirstName(): ?string
+    {
+        return $this->getNamePart('firstName');
     }
 
     /**
-     * Get user first name
-     *
-     * @return string|null
-     */
-    public function getFirstName()
-    {
-        $name = $this->getAttribute('name');
-        if (isset($name)) {
-            return $name['firstName'];
-        }
-        return null;
-    }
-
-    /**
-     * Get user user id
-     *
-     * @return string|null
+     * @inheritDoc
      */
     public function getId()
     {
         return $this->resourceOwnerId;
     }
 
-    /**
-     * Get user last name
-     *
-     * @return string|null
-     */
-    public function getLastName()
+    public function getLastName(): ?string
     {
-        $name = $this->getAttribute('name');
-        if (isset($name)) {
-            return $name['lastName'];
-        }
-        return null;
+        return $this->getNamePart('lastName');
     }
 
-    /**
-     * Get user email, if available
-     *
-     * @return string|null
-     */
-    public function getEmail()
+    public function getEmail(): ?string
     {
         return $this->getAttribute('email');
     }
 
-    /**
-     * @return bool
-     */
-    public function isPrivateEmail()
+    /* the name comes from the unsigned "user" field, so its shape is not guaranteed */
+    private function getNamePart(string $key): ?string
+    {
+        $name = $this->getAttribute('name');
+        $part = is_array($name) ? ($name[$key] ?? null) : null;
+
+        return is_string($part) ? $part : null;
+    }
+
+    public function isPrivateEmail(): bool
     {
         return (bool) $this->getAttribute('isPrivateEmail');
     }
 
     /**
-     * Return all of the owner details available as an array.
-     *
-     * @return array
+     * @inheritDoc
      */
-    public function toArray()
+    public function toArray(): array
     {
         return $this->response;
     }

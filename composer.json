@@ -8,9 +8,9 @@
 		{ "name": "Rhymix Developers and Contributors", "email": "devops@rhymix.org" }
 	],
 	"require": {
-		"php": ">=7.4",
-		"abraham/twitteroauth": "2.*",
-		"lcobucci/jwt": "4.0.*",
-		"patrickbussmann/oauth2-apple": "0.2.*"
+		"php": ">=8.3",
+		"abraham/twitteroauth": "9.*",
+		"guzzlehttp/guzzle": "^7.19.1",
+		"patrickbussmann/oauth2-apple": "0.5.*"
 	}
 }

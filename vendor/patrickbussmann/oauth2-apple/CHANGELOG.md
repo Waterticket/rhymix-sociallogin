@@ -1,22 +1,68 @@
 # Changelog
 All Notable changes to `oauth2-apple` will be documented in this file
 
-## 0.3.0 - 202X-XX-XX
+## 0.5.0 - 2026-11-25
 
 ### Added
-- Nothing
+- `AppleAccessToken` accepts the client ID as optional third argument
+- Add information in `composer.json` file to help SBOM generation [#71](https://github.com/patrickbussmann/oauth2-apple/pull/71)
 
 ### Deprecated
-- Nothing
+- Creating an `AppleAccessToken` without a client ID (skips the `aud` check, will be required in 1.0)
 
 ### Fixed
-- Nothing
+- `email_verified` and `is_private_email` sent as strings (`"false"`) are now read correctly
+- `AppleAccessToken::getEmail()` returns `null` instead of failing when the ID token has no verified email
+  (the return type is now `?string`)
+- An expired ID token is reported as `ExpiredException` when Apple publishes several keys,
+  no longer as a failed signature check
+- A malformed `user` field in the request no longer causes a `TypeError`
+- The test suite no longer needs network access and signs its client secret with a P-256 key
+- Upgrade GitHub Action workflow [#69](https://github.com/patrickbussmann/oauth2-apple/pull/69)
 
 ### Removed
-- Nothing
+- Remove `lcobucci/jwt` dependency, to use only `firebase/php-jwt`  [#70](https://github.com/patrickbussmann/oauth2-apple/pull/70)
+- Remove PHP < 8.1 support  [#70](https://github.com/patrickbussmann/oauth2-apple/pull/70)
 
 ### Security
-- Nothing
+- The ID token is now checked for `iss` (`https://appleid.apple.com`) and `aud` (your client ID).
+  Before, a correctly signed Apple ID token issued for another app was accepted.
+  Reported by Rathnadeepan (HotWater, [@HotWater-015](https://github.com/HotWater-015)).
+- The resource owner email now comes only from the signed ID token. Before, the unsigned
+  `user` field from the request was used as fallback when the ID token had no email,
+  which could lead to account takeover in apps that link accounts by email.
+  Reported by Rathnadeepan (HotWater, [@HotWater-015](https://github.com/HotWater-015)).
+- Every ID token is now verified, also when the response has no `refresh_token` (refresh token grant,
+  tokens you create yourself). Before, such an ID token was accepted without any check.
+- `resource_owner_id` and `email` passed in the options are ignored when an ID token is present.
+- Convert GitHub Action version to SHA commit hash
+- Configure Dependabot to keep GHA workflow updated
+- Bump `codecov/codecov-action` to 7.1.1 [#72](https://github.com/patrickbussmann/oauth2-apple/pull/72)
+  and `shivammathur/setup-php` to 2.40.0 [#73](https://github.com/patrickbussmann/oauth2-apple/pull/73)
+
+
+## 0.4.0 - 2026-02-26
+
+### Added
+* Add error_description to exception message by @grasmash in [#57](https://github.com/patrickbussmann/oauth2-apple/pull/57)
+* Add running test on PHP 8.3 and 8.5 (drop tests on PHP <=7.4) by @jbcr in [#67](https://github.com/patrickbussmann/oauth2-apple/pull/67)
+
+### Security
+* chore(deps): bump firebase/php-jwt to ^5.2 || ^6.0 || ^7.0 by @deadLocks21 in [#62](https://github.com/patrickbussmann/oauth2-apple/pull/62)
+
+## 0.3.0 - 2024-05-18
+
+### Added
+- Allow lcobucci/jwt ^5.0 [#44](https://github.com/patrickbussmann/oauth2-apple/pull/44)
+
+### Fixed
+- Handle different JWT::decode signatures [#54](https://github.com/patrickbussmann/oauth2-apple/pull/54)
+
+## 0.2.10 - 2022-10-01
+
+### Added
+- "sub" to Resource Owner->toArray() [#38](https://github.com/patrickbussmann/oauth2-apple/pull/38)
+- Apple Key retrieval when using Guzzle Logging [#39](https://github.com/patrickbussmann/oauth2-apple/pull/39)
 
 ## 0.2.9 - 2022-07-09
 

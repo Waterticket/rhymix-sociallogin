@@ -20,7 +20,7 @@ class Admin extends Base
 			executeQuery('sociallogin.deleteLogRecordLess', $args);
 		}
 
-		Context::set('sns_twitter_apple_cond', version_compare(PHP_VERSION, '7.4.0', '>='));
+		Context::set('sns_twitter_apple_cond', version_compare(PHP_VERSION, '8.3.0', '>='));
 
 		$this->setTemplatePath($this->module_path . 'views');
 		Context::loadFile([$this->module_path . 'views/js/sociallogin_admin.js', 'body']);

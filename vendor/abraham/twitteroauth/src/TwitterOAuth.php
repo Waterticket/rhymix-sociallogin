@@ -10,7 +10,13 @@ declare(strict_types=1);
 
 namespace Abraham\TwitterOAuth;
 
-use Abraham\TwitterOAuth\Util\JsonDecoder;
+use Abraham\TwitterOAuth\{
+    Consumer,
+    HmacSha1,
+    Response,
+    Token,
+    Util\JsonDecoder,
+};
 use Composer\CaBundle\CaBundle;
 
 /**
@@ -20,40 +26,44 @@ use Composer\CaBundle\CaBundle;
  */
 class TwitterOAuth extends Config
 {
-    private const API_VERSION = '1.1';
-    private const API_HOST = 'https://api.twitter.com';
-    private const UPLOAD_HOST = 'https://upload.twitter.com';
+    private const string API_HOST = 'https://api.x.com';
+    private const string DM_MEDIA_HOST = 'ton.x.com';
 
     /** @var Response details about the result of the last request */
-    private $response;
+    private ?Response $response = null;
     /** @var string|null Application bearer token */
-    private $bearer;
+    private ?string $bearer = null;
     /** @var Consumer Twitter application details */
-    private $consumer;
+    private readonly Consumer $consumer;
     /** @var Token|null User access token details */
-    private $token;
+    private ?Token $token = null;
     /** @var HmacSha1 OAuth 1 signature type used by Twitter */
-    private $signatureMethod;
+    private readonly HmacSha1 $signatureMethod;
     /** @var int Number of attempts we made for the request */
-    private $attempts = 0;
+    private int $attempts = 0;
+    /** @var HttpClientInterface HTTP client for making requests */
+    private readonly HttpClientInterface $httpClient;
 
     /**
      * Constructor
      *
-     * @param string      $consumerKey      The Application Consumer Key
-     * @param string      $consumerSecret   The Application Consumer Secret
-     * @param string|null $oauthToken       The Client Token (optional)
-     * @param string|null $oauthTokenSecret The Client Token Secret (optional)
+     * @param string  $consumerKey      The Application Consumer Key
+     * @param string  $consumerSecret   The Application Consumer Secret
+     * @param ?string $oauthToken       The Client Token (optional)
+     * @param ?string $oauthTokenSecret The Client Token Secret (optional)
+     * @param ?HttpClientInterface $httpClient HTTP client for making requests (optional)
      */
     public function __construct(
         string $consumerKey,
         string $consumerSecret,
         ?string $oauthToken = null,
-        ?string $oauthTokenSecret = null
+        ?string $oauthTokenSecret = null,
+        ?HttpClientInterface $httpClient = null,
     ) {
         $this->resetLastResponse();
         $this->signatureMethod = new HmacSha1();
         $this->consumer = new Consumer($consumerKey, $consumerSecret);
+        $this->httpClient = $httpClient ?? new CurlHttpClient();
         if (!empty($oauthToken) && !empty($oauthTokenSecret)) {
             $this->setOauthToken($oauthToken, $oauthTokenSecret);
         }
@@ -68,7 +78,7 @@ class TwitterOAuth extends Config
      */
     public function setOauthToken(
         string $oauthToken,
-        string $oauthTokenSecret
+        string $oauthTokenSecret,
     ): void {
         $this->token = new Token($oauthToken, $oauthTokenSecret);
         $this->bearer = null;
@@ -200,9 +210,9 @@ class TwitterOAuth extends Config
         $url = sprintf('%s/%s', self::API_HOST, $path);
         $request = Request::fromConsumerAndToken(
             $this->consumer,
-            $this->token,
             $method,
             $url,
+            $this->token,
             $parameters,
         );
         $authorization =
@@ -229,7 +239,9 @@ class TwitterOAuth extends Config
      */
     public function get(string $path, array $parameters = [])
     {
-        return $this->http('GET', self::API_HOST, $path, $parameters, false);
+        return $this->http('GET', self::API_HOST, $path, $parameters, [
+            'jsonPayload' => false,
+        ]);
     }
 
     /**
@@ -237,16 +249,24 @@ class TwitterOAuth extends Config
      *
      * @param string $path
      * @param array  $parameters
-     * @param bool   $json
+     * @param array  $options
      *
      * @return array|object
      */
     public function post(
         string $path,
         array $parameters = [],
-        bool $json = false
+        array $options = [],
     ) {
-        return $this->http('POST', self::API_HOST, $path, $parameters, $json);
+        $options['jsonPayload'] ??= true;
+
+        return $this->http(
+            'POST',
+            self::API_HOST,
+            $path,
+            $parameters,
+            $options,
+        );
     }
 
     /**
@@ -254,12 +274,24 @@ class TwitterOAuth extends Config
      *
      * @param string $path
      * @param array  $parameters
+     * @param array  $options
      *
      * @return array|object
      */
-    public function delete(string $path, array $parameters = [])
-    {
-        return $this->http('DELETE', self::API_HOST, $path, $parameters, false);
+    public function delete(
+        string $path,
+        array $parameters = [],
+        array $options = [],
+    ) {
+        $options['jsonPayload'] ??= false;
+
+        return $this->http(
+            'DELETE',
+            self::API_HOST,
+            $path,
+            $parameters,
+            $options,
+        );
     }
 
     /**
@@ -267,33 +299,38 @@ class TwitterOAuth extends Config
      *
      * @param string $path
      * @param array  $parameters
+     * @param array  $options
      *
      * @return array|object
      */
-    public function put(string $path, array $parameters = [])
-    {
-        return $this->http('PUT', self::API_HOST, $path, $parameters, false);
+    public function put(
+        string $path,
+        array $parameters = [],
+        array $options = [],
+    ) {
+        $options['jsonPayload'] ??= true;
+
+        return $this->http('PUT', self::API_HOST, $path, $parameters, $options);
     }
 
     /**
-     * Upload media to upload.twitter.com.
+     * Upload media.
      *
      * @param string $path
      * @param array  $parameters
-     * @param boolean  $chunked
+     * @param array  $options
      *
      * @return array|object
      */
     public function upload(
         string $path,
         array $parameters = [],
-        bool $chunked = false
+        array $options = [],
     ) {
-        if ($chunked) {
+        if ($options['chunkedUpload'] ?? false) {
             return $this->uploadMediaChunked($path, $parameters);
-        } else {
-            return $this->uploadMediaNotChunked($path, $parameters);
         }
+        return $this->uploadMediaNotChunked($path, $parameters);
     }
 
     /**
@@ -307,18 +344,51 @@ class TwitterOAuth extends Config
     {
         return $this->http(
             'GET',
-            self::UPLOAD_HOST,
+            self::API_HOST,
             'media/upload',
             [
                 'command' => 'STATUS',
                 'media_id' => $media_id,
             ],
-            false,
+            ['jsonPayload' => false],
         );
     }
 
     /**
-     * Private method to upload media (not chunked) to upload.twitter.com.
+     * Download a media file attached to a direct message.
+     *
+     * @param string $url Media URL from the DM on https://ton.x.com
+     *
+     * @return string Raw file contents
+     * @throws \InvalidArgumentException
+     */
+    public function directMessageMedia(string $url): string
+    {
+        $parts = parse_url($url);
+        // Requests are signed with the user's credentials, so never send them to other hosts.
+        if (
+            ($parts['scheme'] ?? null) !== 'https' ||
+            ($parts['host'] ?? null) !== self::DM_MEDIA_HOST ||
+            isset($parts['port']) ||
+            isset($parts['user'])
+        ) {
+            throw new \InvalidArgumentException(
+                'You must supply a direct message media URL',
+            );
+        }
+        $this->resetLastResponse();
+        $this->resetAttemptsNumber();
+        $this->response->setApiPath($parts['path'] ?? '');
+        return $this->makeRequests(
+            sprintf('https://%s%s', $parts['host'], $parts['path'] ?? ''),
+            'GET',
+            Util::parseParameters($parts['query'] ?? null),
+            ['jsonPayload' => false],
+        );
+    }
+
+    /**
+     * Private method to upload media (not chunked).
      *
      * @param string $path
      * @param array  $parameters
@@ -327,26 +397,20 @@ class TwitterOAuth extends Config
      */
     private function uploadMediaNotChunked(string $path, array $parameters)
     {
-        if (
-            !is_readable($parameters['media']) ||
-            ($file = file_get_contents($parameters['media'])) === false
-        ) {
+        $this->validateMediaPath($parameters['media']);
+        if (($file = file_get_contents($parameters['media'])) === false) {
             throw new \InvalidArgumentException(
                 'You must supply a readable file',
             );
         }
         $parameters['media'] = base64_encode($file);
-        return $this->http(
-            'POST',
-            self::UPLOAD_HOST,
-            $path,
-            $parameters,
-            false,
-        );
+        return $this->http('POST', self::API_HOST, $path, $parameters, [
+            'jsonPayload' => true,
+        ]);
     }
 
     /**
-     * Private method to upload media (chunked) to upload.twitter.com.
+     * Private method to upload media (chunked).
      *
      * @param string $path
      * @param array  $parameters
@@ -355,50 +419,83 @@ class TwitterOAuth extends Config
      */
     private function uploadMediaChunked(string $path, array $parameters)
     {
+        $this->validateMediaPath($parameters['media']);
         $init = $this->http(
             'POST',
-            self::UPLOAD_HOST,
-            $path,
+            self::API_HOST,
+            $path . '/initialize',
             $this->mediaInitParameters($parameters),
-            false,
+            ['jsonPayload' => true],
         );
-        // Append
+        $mediaId = is_array($init)
+            ? $init['data']['id'] ?? null
+            : $init->data->id ?? null;
+        if ($mediaId === null) {
+            throw new TwitterOAuthException(json_encode($init));
+        }
         $segmentIndex = 0;
         $media = fopen($parameters['media'], 'rb');
-        while (!feof($media)) {
-            $this->http(
-                'POST',
-                self::UPLOAD_HOST,
-                'media/upload',
-                [
-                    'command' => 'APPEND',
-                    'media_id' => $init->media_id_string,
-                    'segment_index' => $segmentIndex++,
-                    'media_data' => base64_encode(
-                        fread($media, $this->chunkSize),
-                    ),
-                ],
-                false,
+        if ($media === false) {
+            throw new \InvalidArgumentException(
+                'You must supply a readable file',
             );
         }
-        fclose($media);
-        // Finalize
-        $finalize = $this->http(
+        try {
+            while (!feof($media)) {
+                $chunk = fread($media, $this->chunkSize);
+                if ($chunk === false) {
+                    throw new TwitterOAuthException(
+                        'Failed to read media file',
+                    );
+                }
+                if ($chunk === '') {
+                    break;
+                }
+                $this->http(
+                    'POST',
+                    self::API_HOST,
+                    "{$path}/{$mediaId}/append",
+                    [
+                        'segment_index' => $segmentIndex++,
+                        'media' => base64_encode($chunk),
+                    ],
+                    ['jsonPayload' => true],
+                );
+            }
+        } finally {
+            fclose($media);
+        }
+        return $this->http(
             'POST',
-            self::UPLOAD_HOST,
-            'media/upload',
-            [
-                'command' => 'FINALIZE',
-                'media_id' => $init->media_id_string,
-            ],
-            false,
+            self::API_HOST,
+            "{$path}/{$mediaId}/finalize",
+            [],
+            ['jsonPayload' => true],
         );
-        return $finalize;
+    }
+
+    /**
+     * Validate upload media path before reading from disk.
+     *
+     * @param string $mediaPath
+     */
+    private function validateMediaPath(string $mediaPath): void
+    {
+        if (
+            !stream_is_local($mediaPath) ||
+            !file_exists($mediaPath) ||
+            !is_file($mediaPath) ||
+            is_link($mediaPath) ||
+            !is_readable($mediaPath)
+        ) {
+            throw new \InvalidArgumentException(
+                'You must supply a readable file',
+            );
+        }
     }
 
     /**
      * Private method to get params for upload media chunked init.
-     * Twitter docs: https://dev.twitter.com/rest/reference/post/media/upload-init.html
      *
      * @param array  $parameters
      *
@@ -412,10 +509,7 @@ class TwitterOAuth extends Config
             'media_category',
             'shared',
         ];
-        $base = [
-            'command' => 'INIT',
-            'total_bytes' => filesize($parameters['media']),
-        ];
+        $base = ['total_bytes' => filesize($parameters['media'])];
         $allowed_parameters = array_intersect_key(
             $parameters,
             array_flip($allowed_keys),
@@ -446,7 +540,7 @@ class TwitterOAuth extends Config
      * @param string $host
      * @param string $path
      * @param array  $parameters
-     * @param bool   $json
+     * @param array  $options
      *
      * @return array|object
      */
@@ -455,16 +549,39 @@ class TwitterOAuth extends Config
         string $host,
         string $path,
         array $parameters,
-        bool $json
+        array $options,
     ) {
         $this->resetLastResponse();
         $this->resetAttemptsNumber();
-        $url = sprintf('%s/%s/%s.json', $host, self::API_VERSION, $path);
         $this->response->setApiPath($path);
-        if (!$json) {
+        if (!$options['jsonPayload']) {
             $parameters = $this->cleanUpParameters($parameters);
         }
-        return $this->makeRequests($url, $method, $parameters, $json);
+        $result = $this->makeRequests(
+            $this->apiUrl($host, $path),
+            $method,
+            $parameters,
+            $options,
+        );
+        $response = JsonDecoder::decode($result, $this->decodeJsonAsArray);
+        $this->response->setBody($response);
+
+        return $response;
+    }
+
+    /**
+     * Generate API URL.
+     *
+     * Overriding this function is not supported and may cause unintended issues.
+     *
+     * @param string $host
+     * @param string $path
+     *
+     * @return string
+     */
+    protected function apiUrl(string $host, string $path)
+    {
+        return sprintf('%s/%s/%s', $host, $this->apiVersion, $path);
     }
 
     /**
@@ -475,26 +592,24 @@ class TwitterOAuth extends Config
      * @param string $url
      * @param string $method
      * @param array  $parameters
-     * @param bool   $json
+     * @param array  $options
      *
-     * @return array|object
+     * @return string Raw response body
      */
     private function makeRequests(
         string $url,
         string $method,
         array $parameters,
-        bool $json
-    ) {
+        array $options,
+    ): string {
         do {
             $this->sleepIfNeeded();
-            $result = $this->oAuthRequest($url, $method, $parameters, $json);
-            $response = JsonDecoder::decode($result, $this->decodeJsonAsArray);
-            $this->response->setBody($response);
+            $result = $this->oAuthRequest($url, $method, $parameters, $options);
             $this->attempts++;
             // Retry up to our $maxRetries number if we get errors greater than 500 (over capacity etc)
         } while ($this->requestsAvailable());
 
-        return $response;
+        return $result;
     }
 
     /**
@@ -515,7 +630,7 @@ class TwitterOAuth extends Config
      * @param string $url
      * @param string $method
      * @param array  $parameters
-     * @param bool   $json
+     * @param array  $options
      *
      * @return string
      * @throws TwitterOAuthException
@@ -524,15 +639,15 @@ class TwitterOAuth extends Config
         string $url,
         string $method,
         array $parameters,
-        bool $json = false
+        array $options = [],
     ) {
         $request = Request::fromConsumerAndToken(
             $this->consumer,
-            $this->token,
             $method,
             $url,
+            $this->token,
             $parameters,
-            $json,
+            $options,
         );
         if (array_key_exists('oauth_callback', $parameters)) {
             // Twitter doesn't like oauth_callback as a parameter.
@@ -558,7 +673,7 @@ class TwitterOAuth extends Config
             $method,
             $authorization,
             $parameters,
-            $json,
+            $options,
         );
     }
 
@@ -604,8 +719,8 @@ class TwitterOAuth extends Config
      * @param string $url
      * @param string $method
      * @param string $authorization
-     * @param array $postfields
-     * @param bool $json
+     * @param array  $postfields
+     * @param ?array $options
      *
      * @return string
      * @throws TwitterOAuthException
@@ -615,89 +730,47 @@ class TwitterOAuth extends Config
         string $method,
         string $authorization,
         array $postfields,
-        bool $json = false
+        ?array $options = [],
     ): string {
-        $options = $this->curlOptions();
-        $options[CURLOPT_URL] = $url;
-        $options[CURLOPT_HTTPHEADER] = [
-            'Accept: application/json',
-            $authorization,
-            'Expect:',
-        ];
+        $curlOptions = $this->curlOptions();
+        $headers = ['Accept: application/json', $authorization, 'Expect:'];
 
-        switch ($method) {
-            case 'GET':
-                break;
-            case 'POST':
-                $options[CURLOPT_POST] = true;
-                if ($json) {
-                    $options[CURLOPT_HTTPHEADER][] =
-                        'Content-type: application/json';
-                    $options[CURLOPT_POSTFIELDS] = json_encode($postfields);
-                } else {
-                    $options[CURLOPT_POSTFIELDS] = Util::buildHttpQuery(
-                        $postfields,
-                    );
-                }
-                break;
-            case 'DELETE':
-                $options[CURLOPT_CUSTOMREQUEST] = 'DELETE';
-                break;
-            case 'PUT':
-                $options[CURLOPT_CUSTOMREQUEST] = 'PUT';
-                break;
-        }
-
-        if (
-            in_array($method, ['GET', 'PUT', 'DELETE']) &&
-            !empty($postfields)
-        ) {
-            $options[CURLOPT_URL] .= '?' . Util::buildHttpQuery($postfields);
-        }
-
-        $curlHandle = curl_init();
-        curl_setopt_array($curlHandle, $options);
-        $response = curl_exec($curlHandle);
-
-        // Throw exceptions on cURL errors.
-        if (curl_errno($curlHandle) > 0) {
-            $error = curl_error($curlHandle);
-            $errorNo = curl_errno($curlHandle);
-            curl_close($curlHandle);
-            throw new TwitterOAuthException($error, $errorNo);
-        }
-
-        $this->response->setHttpCode(
-            curl_getinfo($curlHandle, CURLINFO_HTTP_CODE),
-        );
-        $parts = explode("\r\n\r\n", $response);
-        $responseBody = array_pop($parts);
-        $responseHeader = array_pop($parts);
-        $this->response->setHeaders($this->parseHeaders($responseHeader));
-
-        curl_close($curlHandle);
-
-        return $responseBody;
-    }
-
-    /**
-     * Get the header info to store.
-     *
-     * @param string $header
-     *
-     * @return array
-     */
-    private function parseHeaders(string $header): array
-    {
-        $headers = [];
-        foreach (explode("\r\n", $header) as $line) {
-            if (strpos($line, ':') !== false) {
-                [$key, $value] = explode(': ', $line);
-                $key = str_replace('-', '_', strtolower($key));
-                $headers[$key] = trim($value);
+        // Prepare request body
+        $body = '';
+        $jsonPayload = $options['jsonPayload'] ?? false;
+        $hasBody =
+            in_array($method, ['POST', 'PUT']) ||
+            ($method === 'DELETE' && $jsonPayload);
+        if ($hasBody && !empty($postfields)) {
+            if ($jsonPayload) {
+                $headers[] = 'Content-type: application/json';
+                $body = json_encode($postfields, JSON_THROW_ON_ERROR);
+            } else {
+                $body = Util::buildHttpQuery($postfields);
             }
         }
-        return $headers;
+
+        // Add query string for GET, PUT, DELETE requests
+        if (
+            in_array($method, ['GET', 'PUT', 'DELETE']) &&
+            !($method === 'DELETE' && $jsonPayload) &&
+            !empty($postfields)
+        ) {
+            $url .= '?' . Util::buildHttpQuery($postfields);
+        }
+
+        $result = $this->httpClient->request(
+            $url,
+            $method,
+            $headers,
+            $body,
+            $curlOptions,
+        );
+
+        $this->response->setHttpCode($result['httpCode']);
+        $this->response->setHeaders($result['headers']);
+
+        return $result['body'];
     }
 
     /**

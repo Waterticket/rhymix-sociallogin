@@ -32,11 +32,11 @@ class HmacSha1 extends SignatureMethod
     public function buildSignature(
         Request $request,
         Consumer $consumer,
-        Token $token = null
+        ?Token $token = null,
     ): string {
         $signatureBase = $request->getSignatureBaseString();
 
-        $parts = [$consumer->secret, null !== $token ? $token->secret : ''];
+        $parts = [$consumer->secret, $token?->secret ?? ''];
 
         $parts = Util::urlencodeRfc3986($parts);
         $key = implode('&', $parts);

@@ -71,8 +71,11 @@ class Twitter extends Base
 
 		$connection = new TwitterOAuth($this->config->twitter_consumer_key, $this->config->twitter_consumer_secret, $token['token'], $token['token_secret']);
 
-		// API 요청 : 프로필
-		if (!($profile = $connection->get('account/verify_credentials', array('include_email' => 'true'))) || empty($profile))
+		// API 요청 : 프로필 (API v2)
+		$profile = $connection->get('users/me', array(
+			'user.fields' => 'confirmed_email,description,entities,profile_image_url,public_metrics',
+		))->data ?? null;
+		if (empty($profile->id))
 		{
 			return new \BaseObject(-1, 'msg_errer_api_connect');
 		}
@@ -81,7 +84,7 @@ class Twitter extends Base
 		if ($this->config->sns_suspended_account == 'Y')
 		{
 			// API 요청 : 사용자 정보
-			if (!($user = $connection->get('users/show', array('user_id' => $profile->id))) || !$user->id)
+			if (empty($connection->get('users/' . $profile->id)->data->id))
 			{
 				return new \BaseObject(-1, 'msg_sns_suspended_account');
 			}
@@ -90,7 +93,7 @@ class Twitter extends Base
 		// 팔로워 수 제한
 		if ($this->config->sns_follower_count)
 		{
-			if ($this->config->sns_follower_count > $profile->followers_count)
+			if ($this->config->sns_follower_count > ($profile->public_metrics->followers_count ?? 0))
 			{
 				$this->revokeToken();
 
@@ -99,16 +102,16 @@ class Twitter extends Base
 		}
 
 		// 이메일 주소
-		if ($profile->email)
+		if (!empty($profile->confirmed_email))
 		{
-			$profileValue['email_address'] = $profile->email;
+			$profileValue['email_address'] = $profile->confirmed_email;
 		}
 
 		// ID, 이름, 프로필 이미지, 프로필 URL
 		$profileValue['sns_id'] = $profile->id;
 		$profileValue['user_name'] = $profile->name;
-		$profileValue['profile_image'] = $profile->profile_image_url;
-		$profileValue['url'] = 'https://twitter.com/' . $profile->screen_name;
+		$profileValue['profile_image'] = $profile->profile_image_url ?? '';
+		$profileValue['url'] = 'https://twitter.com/' . $profile->username;
 		$profileValue['etc'] = $profile;
 		
 		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('twitter', 'profile', $profileValue);
@@ -139,13 +142,13 @@ class Twitter extends Base
 		$extend = new \stdClass;
 
 		// 서명 (자기 소개)
-		if ($profile->description)
+		if (!empty($profile->description))
 		{
 			$extend->signature = $profile->description;
 		}
 
 		// 홈페이지
-		if ($profile->entities->url->urls[0]->expanded_url)
+		if (!empty($profile->entities->url->urls[0]->expanded_url))
 		{
 			$extend->homepage = $profile->entities->url->urls[0]->expanded_url;
 		}

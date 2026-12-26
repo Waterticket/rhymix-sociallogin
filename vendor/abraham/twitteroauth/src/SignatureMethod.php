@@ -30,14 +30,14 @@ abstract class SignatureMethod
      *
      * @param Request $request
      * @param Consumer $consumer
-     * @param Token $token
+     * @param Token|null $token
      *
      * @return string
      */
     abstract public function buildSignature(
         Request $request,
         Consumer $consumer,
-        Token $token = null
+        ?Token $token = null,
     );
 
     /**
@@ -54,25 +54,15 @@ abstract class SignatureMethod
         Request $request,
         Consumer $consumer,
         Token $token,
-        string $signature
+        string $signature,
     ): bool {
         $built = $this->buildSignature($request, $consumer, $token);
 
         // Check for zero length, although unlikely here
-        if (strlen($built) == 0 || strlen($signature) == 0) {
+        if ($built === '' || $signature === '') {
             return false;
         }
 
-        if (strlen($built) != strlen($signature)) {
-            return false;
-        }
-
-        // Avoid a timing leak with a (hopefully) time insensitive compare
-        $result = 0;
-        for ($i = 0; $i < strlen($signature); $i++) {
-            $result |= ord($built[$i]) ^ ord($signature[$i]);
-        }
-
-        return $result == 0;
+        return hash_equals($built, $signature);
     }
 }

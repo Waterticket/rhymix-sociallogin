@@ -104,7 +104,7 @@ class Apple extends Base
 		$profileValue['etc'] = $profile;
 
 		$_SESSION['social_apple_name'] = [
-			$user->getEmail() => $userName
+			(string)$user->getEmail() => $userName
 		];
 
 		if ($profile['email'])
