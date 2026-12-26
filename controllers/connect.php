@@ -296,7 +296,7 @@ class Connect extends Base
 				$randomString = \Rhymix\Framework\Security::getRandom(32);
 				$tmp_file = "{$tmp_dir}{$randomString}profile.{$path_parts['extension']}";
 
-				if(FileHandler::getRemoteFile($oDriver->getProfileImage(), $tmp_file, null, 3, 'GET', null, array(), array(), array(), array('ssl_verify_peer' => false)))
+				if(\Rhymix\Framework\HTTP::download($oDriver->getProfileImage(), $tmp_file, 'GET', null, [], [], ['timeout' => 3])->getStatusCode() === 200)
 				{
 					$_SESSION['tmp_sociallogin_input_add_info']['profile_dir'] = $tmp_file;
 				}

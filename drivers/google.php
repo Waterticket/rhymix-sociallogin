@@ -161,12 +161,12 @@ class Google extends Base
 	 */
 	function requestAPI($url, $post = array(), $authorization = null, $delete = null)
 	{
-		// 콘텐츠 타입이 설정되어 있을 경우 정상적으로 api통신이 되지 않아 null 로 요청
-		$resource = \FileHandler::getRemoteResource(in_array($url, array(
+		// 콘텐츠 타입이 설정되어 있을 경우 정상적으로 api통신이 되지 않아 지정하지 않고 요청
+		$response = \Rhymix\Framework\HTTP::request(in_array($url, array(
 			'token',
 			'revoke'
-		)) ? self::GOOGLE_OAUTH2_URI . $url : $url, null, 3, empty($post) ? 'GET' : 'POST', null, $authorization ? array('Authorization' => 'Bearer ' . $authorization) : array(), array(), $post);
-		
-		return json_decode($resource, true);
+		)) ? self::GOOGLE_OAUTH2_URI . $url : $url, empty($post) ? 'GET' : 'POST', $post, $authorization ? ['Authorization' => 'Bearer ' . $authorization] : [], [], ['timeout' => 3]);
+
+		return $response->getStatusCode() === 200 ? json_decode(strval($response->getBody()), true) : null;
 	}
 }

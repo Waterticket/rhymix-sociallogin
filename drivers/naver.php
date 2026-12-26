@@ -219,17 +219,16 @@ class Naver extends Base
 
 	function requestAPI($url, $post = array(), $authorization = null, $delete = null)
 	{
+		$headers = ['Content-Type' => 'application/x-www-form-urlencoded'];
 		if ($authorization)
 		{
-			$headers = array(
-				'Pragma'        => 'no-cache',
-				'Accept'        => '*/*',
-				'Authorization' => 'Bearer ' . $authorization
-			);
+			$headers['Pragma'] = 'no-cache';
+			$headers['Accept'] = '*/*';
+			$headers['Authorization'] = 'Bearer ' . $authorization;
 		}
 
-		$resource = \FileHandler::getRemoteResource(($url == 'token') ? self::NAVER_OAUTH2_URI . 'token' : $url, null, 3, empty($post) ? 'GET' : 'POST', 'application/x-www-form-urlencoded', $headers, array(), $post);
-		
-		return json_decode($resource, true);
+		$response = \Rhymix\Framework\HTTP::request(($url == 'token') ? self::NAVER_OAUTH2_URI . 'token' : $url, empty($post) ? 'GET' : 'POST', $post, $headers, [], ['timeout' => 3]);
+
+		return $response->getStatusCode() === 200 ? json_decode(strval($response->getBody()), true) : null;
 	}
 }
