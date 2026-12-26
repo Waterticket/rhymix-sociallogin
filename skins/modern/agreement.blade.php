@@ -28,6 +28,9 @@
 			</label>
 		</div>
 	@endforeach
+	@if (!empty($privacy_policy_url))
+		<p><a href="{{ $privacy_policy_url }}" class="sl-muted" target="_blank" rel="noopener noreferrer">{{ $lang->privacy_policy }}</a></p>
+	@endif
 	<div class="sl-actions">
 		<button type="submit" name="cancel" value="Y" class="sl-btn" formnovalidate>{{ $lang->cmd_cancel }}</button>
 		<button type="submit" class="sl-btn sl-btn-primary">{{ $lang->cmd_agree_and_continue }}</button>

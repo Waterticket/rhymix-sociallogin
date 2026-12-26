@@ -159,14 +159,7 @@ class Apple extends Base
 		}
 
 		$profileValue['sns_id'] = $id;
-		$profileValue['email'] = $email;
 		$profileValue['user_name'] = $userName ?: 'Apple User';
-		$profileValue['etc'] = [
-			'name' => $name,
-			'sub' => $id,
-			'email' => $email,
-			'isPrivateEmail' => $this->token->isPrivateEmail(),
-		];
 
 		if ($email)
 		{

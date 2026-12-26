@@ -226,7 +226,7 @@ class User extends Base
 			$serviceName = self::getServiceName($sns->name);
 			$buff[] = "<li><div class=\"sociallogin_{$sns->name}\">";
 			$buff[] = "<a class=\"loginBtn\" href=\"{$sns->auth_url}\"><span class=\"icon\"></span>";
-			$buff[] = "<span class=\"buttonText\"> {$signString} with {$serviceName}</span>";
+			$buff[] = '<span class="buttonText"> ' . ($sns->name === 'naver' ? '네이버 아이디로 로그인' : "{$signString} with {$serviceName}") . '</span>';
 			$buff[] = '</a></div></li>';
 		}
 		$buff[] = '</ul>';

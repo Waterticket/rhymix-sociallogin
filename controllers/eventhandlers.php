@@ -138,7 +138,7 @@ class EventHandlers extends Base
 			}
 
 			// 토큰 파기
-			$oDriver->revokeMemberToken($val);
+			$oDriver->disconnectMember($val);
 		}
 
 		executeQuery('sociallogin.deleteMemberSns', $args);

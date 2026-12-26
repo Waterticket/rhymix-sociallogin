@@ -131,7 +131,8 @@ class Twitter extends Base
 		$profileValue['user_name'] = $profile->name;
 		$profileValue['profile_image'] = $profile->profile_image_url ?? '';
 		$profileValue['url'] = 'https://x.com/' . $profile->username;
-		$profileValue['etc'] = $profile;
+		// 가입할 때 회원 정보에 입력할 항목만 사용
+		$profileValue['etc'] = (object)['description' => $profile->description ?? '', 'entities' => $profile->entities ?? null];
 		
 		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('twitter', 'profile', $profileValue);
 

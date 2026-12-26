@@ -32,6 +32,9 @@
 			</div>
 		</div>
 	@endforeach
+	@if (!empty($privacy_policy_url))
+		<p><a href="{{ $privacy_policy_url }}" target="_blank" rel="noopener noreferrer">{{ $lang->privacy_policy }}</a></p>
+	@endif
 	<div class="btnArea" style="border-top:1px solid #ccc;padding-top:10px">
 		<button type="submit" class="btn btn-inverse pull-right">{{ $lang->cmd_agree_and_continue }}</button>
 		<button type="submit" name="cancel" value="Y" class="btn pull-left" formnovalidate>{{ $lang->cmd_cancel }}</button>

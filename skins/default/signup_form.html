@@ -14,10 +14,15 @@
 	<div class="control-group" cond="$identifierForm->show">
 		<label for="{$identifierForm->name}" class="control-label"><em style="color:red">*</em> {$identifierForm->title}</label>
 		<div class="controls">
-			<input type="text"|cond="$identifierForm->name!='email_address'" type="email"|cond="$identifierForm->name=='email_address'" name="{$identifierForm->name}" id="{$identifierForm->name}" value="" required />
-			<p class="help-inline" cond="$identifierForm->name == 'email_address' && $email_confirmation_required == 'Y'">
-				{$lang->msg_email_confirmation_required}
-			</p>
+			<input type="text"|cond="$identifierForm->name!='email_address'" type="email"|cond="$identifierForm->name=='email_address'" name="{$identifierForm->name}" id="{$identifierForm->name}" value="{$verified_email}" readonly="readonly"|cond="$verified_email" required />
+			<div class="help-block" data-email-code cond="$email_confirmation_required == 'Y' && !$verified_email">
+				<button type="button" class="btn" data-email-code-send>{$lang->cmd_send_email_code}</button>
+				<div data-email-code-form hidden>
+					<input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="{$lang->email_code}" placeholder="{$lang->email_code}" />
+					<button type="button" class="btn" data-email-code-confirm>{$lang->cmd_confirm_email_code}</button>
+				</div>
+			</div>
+			<p class="help-block" data-email-code-message role="status">{$verified_email ? $lang->msg_email_code_verified : ''}</p>
 		</div>
 	</div>
 	<div class="control-group" loop="$formTags=>$formTag">
@@ -42,6 +47,7 @@
 		<div class="control-label">{$lang->captcha}</div>
 		<div class="controls">{$captcha}</div>
 	</div>
+	<p cond="$privacy_policy_url"><a href="{$privacy_policy_url|escape}" target="_blank" rel="noopener noreferrer">{$lang->privacy_policy}</a></p>
 	<div class="btnArea" style="border-top:1px solid #ccc;padding-top:10px">
 		<input type="submit" value="{$lang->cmd_registration}" class="btn btn-inverse pull-right" />
 		<a href="{getUrl('act','','member_srl','')}" class="btn pull-left">{$lang->cmd_cancel}</a>

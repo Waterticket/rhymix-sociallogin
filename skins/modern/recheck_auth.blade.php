@@ -11,7 +11,7 @@
 		<li>
 			<a href="{{ $sns->auth_url }}" class="sl-login sl-login-{{ $sns->service }}" rel="nofollow">
 				@include('_icon', ['service' => $sns->service])
-				<span>{{ ['kakao' => '카카오 로그인', 'apple' => 'Apple로 계속하기'][$sns->service] ?? ($sociallogin_names[$sns->service] ?? ucfirst($sns->service)) . ' 계정으로 인증' }}</span>
+				<span>{{ ['naver' => '네이버 아이디로 로그인', 'kakao' => '카카오 로그인', 'apple' => 'Apple로 계속하기'][$sns->service] ?? ($sociallogin_names[$sns->service] ?? ucfirst($sns->service)) . ' 계정으로 인증' }}</span>
 			</a>
 		</li>
 	@endforeach

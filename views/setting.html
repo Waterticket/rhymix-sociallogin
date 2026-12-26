@@ -134,8 +134,40 @@
 			</div>
 		</div>
 	</section>
+	<section class="section">
+		<h1>{$lang->privacy_settings}</h1>
+		<div class="x_control-group">
+			<label class="x_control-label" for="privacy_policy_url">{$lang->privacy_policy_url}</label>
+			<div class="x_controls">
+				<input type="text" name="privacy_policy_url" id="privacy_policy_url" value="{$config->privacy_policy_url|escape}" placeholder="https://" />
+				<p class="x_help-block">{$lang->about_privacy_policy_url}</p>
+			</div>
+		</div>
+		<div class="x_control-group">
+			<label class="x_control-label" for="store_token">{$lang->store_token}</label>
+			<div class="x_controls">
+				<label class="x_inline" for="store_token">
+					<input type="checkbox" name="store_token" id="store_token" value="Y" checked="checked"|cond="$config->store_token=='Y'" /> {$lang->cmd_store_token}
+				</label>
+				<p class="x_help-block">{$lang->about_store_token}</p>
+			</div>
+		</div>
+	</section>
 	
 	<div class="x_clearfix btnArea">
 		<span class="x_pull-right"><input class="x_btn x_btn-primary" type="submit" value="{$lang->cmd_save}" /></span>
 	</div>
+</form>
+
+<form cond="$unneeded_data_count" action="./" method="post" class="x_form-horizontal" onsubmit="return confirm('{$lang->confirm_delete_unneeded_data}')">
+	<input type="hidden" name="module" value="sociallogin" />
+	<input type="hidden" name="act" value="procSocialloginAdminDeleteUnneededData" />
+	<input type="hidden" name="xe_validator_id" value="modules/sociallogin/views/setting/1" />
+	<section class="section">
+		<h1>{$lang->unneeded_data}</h1>
+		<p>{$lang->about_unneeded_data}</p>
+		<p>{sprintf($lang->unneeded_data_count, number_format($unneeded_data_count))}</p>
+		<label for="confirm_delete"><input type="checkbox" name="confirm_delete" id="confirm_delete" value="Y" required /> {$lang->cmd_confirm_unneeded_data}</label>
+		<button type="submit" class="x_btn x_btn-danger">{$lang->cmd_delete_unneeded_data}</button>
+	</section>
 </form>

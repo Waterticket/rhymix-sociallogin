@@ -51,9 +51,14 @@ class Naver extends Base
 			'client_secret' => $this->config->naver_client_secret,
 		));
 		
+		if (empty($token['access_token']))
+		{
+			return new \BaseObject(-1, 'msg_errer_api_connect');
+		}
+
 		// 토큰 삽입
 		$accessValue['access'] = $token['access_token'];
-		$accessValue['refresh'] = $token['refresh_token'];
+		$accessValue['refresh'] = $token['refresh_token'] ?? '';
 
 		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('naver', 'token', $accessValue);
 
@@ -84,7 +89,7 @@ class Naver extends Base
 		}
 
 		// 이메일 주소
-		if ($profile['email'])
+		if (!empty($profile['email']))
 		{
 			$profileValue['email_address'] = $profile['email'];
 		}
@@ -100,19 +105,13 @@ class Naver extends Base
 		}
 
 		// 프로필 이미지
-		$profileValue['profile_image'] = $profile['profile_image'];
+		$profileValue['profile_image'] = $profile['profile_image'] ?? '';
 
-		// 프로필 URL : 네이버는 따로 프로필 페이지가 없으므로 네이버 블로그로 설정
-		if ($profile['email'] && strpos($profile['email'], 'naver.com') !== false)
-		{
-			$profileValue['url'] = 'http://blog.naver.com/' . str_replace('@naver.com', '', $profile['email']);
-		}
-		else
-		{
-			$profileValue['url'] = 'http://www.naver.com/';
-		}
-		
-		$profileValue['etc'] = $profile;
+		// 프로필 URL : 네이버는 프로필 주소를 제공하지 않음
+		$profileValue['url'] = '';
+
+		// 가입할 때 회원 정보에 입력할 항목만 사용
+		$profileValue['etc'] = array_intersect_key($profile, array_flip(['birthyear', 'birthday', 'gender', 'age']));
 
 		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('naver', 'profile', $profileValue);
 
@@ -179,12 +178,6 @@ class Naver extends Base
 
 		$extend = new \stdClass;
 
-		// 블로그
-		if ($profile['email'] && strpos($profile['email'], 'naver.com') !== false)
-		{
-			$this->blog = 'http://blog.naver.com/' . str_replace('@naver.com', '', $profile['email']);
-		}
-
 		// 생일 (출생연도가 제공되지 않으면 정확한 날짜를 알 수 없으므로 입력하지 않음)
 		if (!empty($profile['birthyear']) && !empty($profile['birthday']))
 		{
@@ -192,17 +185,17 @@ class Naver extends Base
 		}
 
 		// 성별
-		if ($profile['gender'] == 'M')
+		if (($profile['gender'] ?? '') == 'M')
 		{
 			$extend->gender = lang('sociallogin.sns_gender_male');
 		}
-		else if ($profile['gender'] == 'F')
+		else if (($profile['gender'] ?? '') == 'F')
 		{
 			$extend->gender = lang('sociallogin.sns_gender_female');
 		}
 
 		// 연령대
-		if ($profile['age'] && ($age = explode('-', $profile['age'])) && $age[0])
+		if (!empty($profile['age']) && ($age = explode('-', $profile['age'])) && $age[0])
 		{
 			$extend->age = $age[0] . '대';
 		}

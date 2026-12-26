@@ -61,6 +61,10 @@ class Base extends \ModuleObject
 				$config->sns_input_add_info = [];
 			}
 
+			// 토큰은 관리자가 선택한 경우에만 보관
+			$config->store_token = ($config->store_token ?? '') === 'Y' ? 'Y' : 'N';
+			$config->privacy_policy_url = $config->privacy_policy_url ?? '';
+
 			self::$config = $config;
 		}
 
@@ -144,6 +148,7 @@ class Base extends \ModuleObject
 		unset($_SESSION['sociallogin_current']);
 		unset($_SESSION['sociallogin_pending_login']);
 		unset($_SESSION['sociallogin_agreed']);
+		unset($_SESSION['sociallogin_email_code']);
 	}
 
 	/**

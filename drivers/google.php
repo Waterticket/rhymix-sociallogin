@@ -95,7 +95,6 @@ class Google extends Base
 		$profileValue['sns_id'] = $profile['sub'];
 		$profileValue['user_name'] = ($profile['name'] ?? '') ?: 'Google User';
 		$profileValue['profile_image'] = $profile['picture'] ?? '';
-		$profileValue['etc'] = $profile;
 
 		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('google', 'profile', $profileValue);
 

@@ -17,10 +17,17 @@
 		<div class="sl-field">
 			<label for="{{ $identifierForm->name }}" class="sl-label"><em>*</em> {{ $identifierForm->title }}</label>
 			<div class="sl-control">
-				<input type="{{ $identifierForm->name === 'email_address' ? 'email' : 'text' }}" name="{{ $identifierForm->name }}" id="{{ $identifierForm->name }}" value="" required />
-				@if ($identifierForm->name === 'email_address' && $email_confirmation_required === 'Y')
-					<p class="help-block">{{ $lang->msg_email_confirmation_required }}</p>
+				<input type="{{ $identifierForm->name === 'email_address' ? 'email' : 'text' }}" name="{{ $identifierForm->name }}" id="{{ $identifierForm->name }}" value="{{ $verified_email }}" @readonly($verified_email) required />
+				@if ($email_confirmation_required === 'Y' && !$verified_email)
+					<div class="help-block" data-email-code>
+						<button type="button" class="sl-btn sl-btn-small" data-email-code-send>{{ $lang->cmd_send_email_code }}</button>
+						<div data-email-code-form hidden>
+							<input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="{{ $lang->email_code }}" placeholder="{{ $lang->email_code }}" />
+							<button type="button" class="sl-btn sl-btn-small help-block" data-email-code-confirm>{{ $lang->cmd_confirm_email_code }}</button>
+						</div>
+					</div>
 				@endif
+				<p class="help-block" data-email-code-message role="status">{{ $verified_email ? $lang->msg_email_code_verified : '' }}</p>
 			</div>
 		</div>
 	@endif
@@ -32,6 +39,9 @@
 			<div class="sl-label">{{ $lang->captcha }}</div>
 			<div class="sl-control">{!! $captcha !!}</div>
 		</div>
+	@endif
+	@if (!empty($privacy_policy_url))
+		<p><a href="{{ $privacy_policy_url }}" class="sl-muted" target="_blank" rel="noopener noreferrer">{{ $lang->privacy_policy }}</a></p>
 	@endif
 	<div class="sl-actions">
 		<a href="{{ getUrl('act', '', 'member_srl', '') }}" class="sl-btn">{{ $lang->cmd_cancel }}</a>

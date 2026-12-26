@@ -86,7 +86,30 @@ abstract class Base
 	 */
 	public function revokeMemberToken(object $sns_info): void
 	{
-		$this->revokeToken(\Rhymix\Modules\Sociallogin\Controllers\Connect::setAvailableAccessToken($this, $sns_info, false)['access']);
+		$this->revokeToken(strval(\Rhymix\Modules\Sociallogin\Controllers\Connect::setAvailableAccessToken($this, $sns_info, false)['access']));
+	}
+
+	/**
+	 * 탈퇴 또는 연결 해제한 회원의 SNS 연결 끊기
+	 *
+	 * 현재 세션에서 같은 SNS 계정으로 인증하고 받은 토큰이 있으면 우선 사용하고, 없으면 저장된 토큰을 사용
+	 */
+	public function disconnectMember(object $sns_info): void
+	{
+		// 관리자가 다른 회원을 삭제할 때 관리자 자신의 토큰이 파기되지 않도록 계정이 일치하는지 확인
+		$auth_data = \Rhymix\Modules\Sociallogin\Base::getDriverAuthData($this->service);
+		if (!empty($auth_data->token['access']) && strval($auth_data->profile['sns_id'] ?? '') === strval($sns_info->service_id))
+		{
+			$sns_info = clone $sns_info;
+			$sns_info->access_token = $auth_data->token['access'];
+			$sns_info->refresh_token = $auth_data->token['refresh'];
+		}
+		if (!$sns_info->access_token && !$sns_info->refresh_token)
+		{
+			return;
+		}
+
+		$this->revokeMemberToken($sns_info);
 	}
 
 	/**

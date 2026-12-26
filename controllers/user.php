@@ -18,6 +18,12 @@ use Rhymix\Modules\Sociallogin\Models\User as UserModel;
 class User extends Base
 {
 	/**
+	 * 이메일 인증코드의 유효 시간 (초)와 최대 입력 횟수
+	 */
+	public const EMAIL_CODE_LIFETIME = 600;
+	public const EMAIL_CODE_MAX_ATTEMPTS = 5;
+
+	/**
 	 * @brief Initialization
 	 */
 	public function init()
@@ -33,6 +39,7 @@ class User extends Base
 		}
 
 		Context::set('config', $config);
+		Context::set('privacy_policy_url', $config->privacy_policy_url);
 		Context::loadFile([$this->module_path . 'views/js/sociallogin.js', 'body']);
 	}
 
@@ -243,7 +250,7 @@ class User extends Base
 		}
 
 		// 토큰 파기
-		$oDriver->revokeMemberToken($sns_info);
+		$oDriver->disconnectMember($sns_info);
 
 		// 로그 기록
 		$info = new \stdClass;
@@ -547,14 +554,116 @@ class User extends Base
 		Context::set('email_confirmation_required', $oMemberView->member_config->enable_confirm);
 		Context::set('identifierForm', $identifierForm);
 
+		// 이메일 주소를 직접 입력하고 이메일 인증이 필요한 경우 인증코드 입력란을 표시
+		Context::set('verified_email', $this->_getVerifiedEmail());
+		if ($identifierForm->show && $oMemberView->member_config->enable_confirm === 'Y')
+		{
+			Context::loadFile([$this->module_path . 'views/js/email_code.js', 'body']);
+		}
+
 		// Set a template file
 		$this->setTemplateFile('signup_form');
+	}
+
+	/**
+	 * 가입 화면에서 직접 입력한 이메일 주소로 인증코드 발송
+	 */
+	public function procSocialloginSendEmailCode()
+	{
+		$this->_checkEmailCodeAllowed();
+
+		$email = trim(strval(Context::get('email_address')));
+		if (!\Mail::isVaildMailAddress($email) || MemberModel::isDeniedEmailHost($email))
+		{
+			throw new Exception('msg_email_code_invalid_email');
+		}
+		if (MemberModel::getMemberSrlByEmailAddress($email))
+		{
+			throw new Exception(lang('member.msg_exists_email_address'));
+		}
+
+		// 회원 모듈의 인증 메일 재발송과 같은 기준으로 발송 간격 제한
+		$output = executeQuery('member.getLastAuthLog', [
+			'action_types' => ['email_auth_request', 'email_auth_request_failed', 'email_auth_resend', 'email_auth_resend_failed'],
+			'ipaddress' => \RX_CLIENT_IP,
+		]);
+		if ($output->toBool() && $output->data && ztime($output->data->regdate) > time() - 60)
+		{
+			throw new Exception('msg_email_code_rate_limited');
+		}
+		MemberController::insertAuthLog(0, 'email_auth_request');
+
+		$code = strval(\Rhymix\Framework\Security::getRandomNumber(100000, 999999));
+		$_SESSION['sociallogin_email_code'] = ['email' => $email, 'code' => $code, 'time' => time(), 'count' => 0, 'verified' => false];
+
+		$oMail = new \Rhymix\Framework\Mail();
+		$oMail->setSubject(lang('sociallogin.email_code_mail_title'));
+		$oMail->setBody(sprintf(lang('sociallogin.email_code_mail_content'), $code, self::EMAIL_CODE_LIFETIME / 60));
+		$oMail->addTo($email);
+		// 화면에서 기다리는 동안 받을 수 있도록 대기열을 거치지 않고 바로 발송
+		if (!$oMail->send(true))
+		{
+			unset($_SESSION['sociallogin_email_code']);
+			throw new Exception('msg_email_code_send_failed');
+		}
+
+		$this->setMessage('msg_email_code_sent');
+	}
+
+	/**
+	 * 이메일 인증코드 확인
+	 */
+	public function procSocialloginConfirmEmailCode()
+	{
+		$this->_checkEmailCodeAllowed();
+
+		$auth = $_SESSION['sociallogin_email_code'] ?? null;
+		if (!$auth || $auth['time'] < time() - self::EMAIL_CODE_LIFETIME || $auth['count'] >= self::EMAIL_CODE_MAX_ATTEMPTS)
+		{
+			throw new Exception('msg_email_code_expired');
+		}
+
+		$_SESSION['sociallogin_email_code']['count']++;
+		if (!hash_equals($auth['code'], trim(strval(Context::get('code')))))
+		{
+			throw new Exception('msg_email_code_incorrect');
+		}
+
+		$_SESSION['sociallogin_email_code']['verified'] = true;
+		$this->add('email_address', $auth['email']);
+		$this->setMessage('msg_email_code_verified');
+	}
+
+	/**
+	 * SNS에서 이메일 주소를 받지 못한 가입이고, 회원 모듈에서 이메일 인증을 사용하는지 확인
+	 */
+	protected function _checkEmailCodeAllowed(): void
+	{
+		if (isset($this->_getSocialSignupValues()['email_address']) || MemberModel::getMemberConfig()->enable_confirm !== 'Y')
+		{
+			throw new InvalidRequest;
+		}
+	}
+
+	/**
+	 * 인증코드로 확인을 마친 이메일 주소
+	 */
+	protected function _getVerifiedEmail(): string
+	{
+		$auth = $_SESSION['sociallogin_email_code'] ?? null;
+		return !empty($auth['verified']) ? $auth['email'] : '';
 	}
 
 	public function procSocialloginMemberSignup()
 	{
 		$social_values = $this->_getSocialSignupValues();
-		$email = $social_values['email_address'] ?? Context::get('email_address');
+		$email = $social_values['email_address'] ?? trim(strval(Context::get('email_address')));
+
+		// 직접 입력한 이메일 주소는 인증코드로 확인한 주소와 같아야 함
+		if (!isset($social_values['email_address']) && MemberModel::getMemberConfig()->enable_confirm === 'Y' && ($email === '' || $email !== $this->_getVerifiedEmail()))
+		{
+			throw new Exception('msg_email_code_required');
+		}
 
 		Context::setRequestMethod('POST');
 		Context::set('password', \Rhymix\Framework\Password::getRandomPassword(13), true);

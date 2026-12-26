@@ -35,6 +35,8 @@
 		</action>
 
 		<action name="procSocialloginMemberSignup" class="Controllers\User" standalone="true" />
+		<action name="procSocialloginSendEmailCode" class="Controllers\User" standalone="true" />
+		<action name="procSocialloginConfirmEmailCode" class="Controllers\User" standalone="true" />
 		<action name="procSocialloginMemberAgreement" class="Controllers\User" standalone="true" />
 		<action name="procSocialloginMemberAddInfo" class="Controllers\User" standalone="true" />
 		<action name="procSocialloginMemberModifyPassword" class="Controllers\User" standalone="true" />
@@ -48,6 +50,7 @@
 
 		<action name="procSocialloginAdminSettingApi" class="Controllers\Admin" />
 		<action name="procSocialloginAdminSetting" class="Controllers\Admin" />
+		<action name="procSocialloginAdminDeleteUnneededData" class="Controllers\Admin" />
 		<action name="procSocialloginAdminDeleteLogRecord" class="Controllers\Admin" />
 		<action name="procSocialloginAdminMigration" class="Controllers\Admin" />
 	</actions>

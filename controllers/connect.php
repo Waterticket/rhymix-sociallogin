@@ -83,7 +83,7 @@ class Connect extends Base
 			{
 				$error = $output->getMessage();
 				// 오류시 토큰 파기 (롤백)
-				$oDriver->revokeToken(self::getDriverAuthData($service)->token['access']);
+				$oDriver->revokeToken(strval(self::getDriverAuthData($service)->token['access'] ?? ''));
 			}
 		}
 
@@ -281,6 +281,12 @@ class Connect extends Base
 				$boolRequired = true;
 			}
 
+			// SNS에서 이메일 주소를 제공하지 않으면 직접 입력받음
+			if (!$email)
+			{
+				$boolRequired = true;
+			}
+
 			// 사용 중인 약관이 있으면 자동으로 동의 처리하지 않고 약관 동의 화면에서 직접 동의를 받음
 			$agreements = AgreementModel::getActiveAgreements();
 			if ($agreements)
@@ -322,7 +328,6 @@ class Connect extends Base
 				$args = new \stdClass;
 				$args->refresh_token = $serviceAccessData->token['refresh'];
 				$args->access_token = $serviceAccessData->token['access'];
-				$args->profile_info = serialize($serviceAccessData->profile['etc']);
 				$args->profile_url = $serviceAccessData->profile['url'];
 				$args->profile_image = $serviceAccessData->profile['profile_image'];
 				$args->email = $serviceAccessData->profile['email_address'];
@@ -425,7 +430,6 @@ class Connect extends Base
 		$args = new \stdClass;
 		$args->refresh_token = $serviceAccessData->token['refresh'];
 		$args->access_token = $serviceAccessData->token['access'];
-		$args->profile_info = serialize($serviceAccessData->profile['etc']);
 		$args->profile_url = $serviceAccessData->profile['url'];
 		$args->profile_image = $serviceAccessData->profile['profile_image'];
 		$args->email = $serviceAccessData->profile['email_address'];
@@ -433,7 +437,7 @@ class Connect extends Base
 		$args->service_id = $serviceAccessData->profile['sns_id'];
 		$args->service = $service;
 		$args->member_srl = $member_srl;
-		$output = executeQuery('sociallogin.insertMemberSns', $args);
+		$output = executeQuery('sociallogin.insertMemberSns', self::_removeUnneededData($args));
 		if (!$output->toBool())
 		{
 			return $output;
@@ -467,13 +471,34 @@ class Connect extends Base
 	public function insertMemberSns($member_srl, $oAuthArgs)
 	{
 		$oAuthArgs->member_srl = $member_srl;
-		$return_output = executeQuery('sociallogin.insertMemberSns', $oAuthArgs);
+		$return_output = executeQuery('sociallogin.insertMemberSns', self::_removeUnneededData($oAuthArgs));
 
 		// SNS ID 기록 (SNS 정보가 삭제 되더라도 ID는 영구 보관)
 		if (!UserModel::getSnsUser($oAuthArgs->service_id, $oAuthArgs->service))
 		{
 			$output = executeQuery('sociallogin.insertSnsUser', $oAuthArgs);
 		}
+	}
+
+	/**
+	 * DB에 저장하기 전에 가입 후 사용하지 않는 정보를 제거. 기존에 저장된 값은 관리자가 직접 삭제할 때까지 그대로 유지됨
+	 */
+	protected static function _removeUnneededData(object $args): object
+	{
+		$args = clone $args;
+		unset($args->email, $args->profile_image, $args->profile_info);
+		if (empty($args->profile_url))
+		{
+			unset($args->profile_url);
+		}
+
+		// 토큰은 로그인에 필요하지 않으므로 보관하도록 설정한 경우에만 저장
+		if (self::getConfig()->store_token !== 'Y')
+		{
+			unset($args->access_token, $args->refresh_token);
+		}
+
+		return $args;
 	}
 
 	/**
@@ -502,7 +527,7 @@ class Connect extends Base
 
 		// 이전에 중단된 가입 또는 로그인 정보 제거
 		unset($_SESSION['sociallogin_pending_login'], $_SESSION['sociallogin_agreed'], $_SESSION['sociallogin_add_info']);
-		unset($_SESSION['sociallogin_access_data'], $_SESSION['tmp_sociallogin_input_add_info']);
+		unset($_SESSION['sociallogin_access_data'], $_SESSION['tmp_sociallogin_input_add_info'], $_SESSION['sociallogin_email_code']);
 
 		// SNS ID로 회원 검색
 		$do_login = false;
@@ -544,7 +569,6 @@ class Connect extends Base
 			$args = new \stdClass;
 			$args->refresh_token = $serviceAccessData->token['refresh'];
 			$args->access_token = $serviceAccessData->token['access'];
-			$args->profile_info = serialize($serviceAccessData->profile['etc']);
 			$args->profile_url = $serviceAccessData->profile['url'];
 			$args->profile_image = $serviceAccessData->profile['profile_image'];
 			$args->email = $serviceAccessData->profile['email_address'];
@@ -609,7 +633,7 @@ class Connect extends Base
 		// SNS 세션 등록
 		$_SESSION['sns_login'] = $sns_args->service;
 
-		return executeQuery('sociallogin.updateMemberSns', $sns_args);
+		return executeQuery('sociallogin.updateMemberSns', self::_removeUnneededData($sns_args));
 	}
 
 	/**

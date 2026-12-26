@@ -36,6 +36,7 @@ class Admin extends Base
 		Context::set('skin_list', getModel('module')->getSkins($this->module_path));
 		Context::set('mskin_list', getModel('module')->getSkins($this->module_path, 'm.skins'));
 		Context::set('default_services', self::$default_services);
+		Context::set('unneeded_data_count', self::_countUnneededData());
 
 		$this->setTemplateFile('setting');
 	}
@@ -217,7 +218,16 @@ class Admin extends Base
 			'sns_suspended_account',
 			'sns_keep_signed',
 			'use_for_phone_auth',
+			'store_token',
+			'privacy_policy_url',
 		);
+
+		// 개인정보 처리방침 주소는 외부 주소 또는 사이트 내부의 절대 경로만 허용
+		$args->privacy_policy_url = trim(strval($args->privacy_policy_url));
+		if ($args->privacy_policy_url !== '' && !OidcProvider::isValidUrl($args->privacy_policy_url) && !preg_match('~^/(?!/)[^\s\x00-\x1f\x7f"\'<>\\\\]*$~D', $args->privacy_policy_url))
+		{
+			throw new \Rhymix\Framework\Exception('msg_invalid_privacy_policy_url');
+		}
 
 		$config = self::getConfig();
 
@@ -236,6 +246,57 @@ class Admin extends Base
 		$this->setMessage('success_updated');
 
 		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', 'dispSocialloginAdminSetting'));
+	}
+
+	/**
+	 * 예전에 저장했지만 더 이상 사용하지 않는 SNS 정보를 삭제. 관리자가 설정 화면에서 확인한 경우에만 실행
+	 */
+	function procSocialloginAdminDeleteUnneededData()
+	{
+		if (Context::get('confirm_delete') !== 'Y')
+		{
+			throw new \Rhymix\Framework\Exception('msg_confirm_delete_unneeded_data');
+		}
+
+		$oDB = DB::getInstance();
+		$oDB->begin();
+		foreach (self::_getUnneededData() as $set => $where)
+		{
+			if (!$oDB->query('UPDATE sociallogin SET ' . $set . ' WHERE ' . $where))
+			{
+				$output = $oDB->getError();
+				$oDB->rollback();
+				return $output;
+			}
+		}
+		$oDB->commit();
+
+		$this->setMessage('success_deleted');
+
+		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', 'dispSocialloginAdminSetting'));
+	}
+
+	/**
+	 * 더 이상 사용하지 않는 정보 (비울 컬럼 => 대상 조건). 토큰은 보관하지 않도록 설정한 경우에만 포함
+	 */
+	protected static function _getUnneededData(): array
+	{
+		$list = [
+			"email = '', profile_image = '', profile_info = ''" => "email <> '' OR profile_image <> '' OR profile_info <> ''",
+			// 네이버와 카카오가 제공하지 않아 임의로 만들었던 프로필 주소
+			"profile_url = ''" => "(service = 'naver' AND profile_url <> '') OR (service = 'kakao' AND profile_url = 'https://www.kakao.com/talk')",
+		];
+		if (self::getConfig()->store_token !== 'Y')
+		{
+			$list["access_token = '', refresh_token = ''"] = "access_token <> '' OR refresh_token <> ''";
+		}
+		return $list;
+	}
+
+	protected static function _countUnneededData(): int
+	{
+		$stmt = DB::getInstance()->query('SELECT COUNT(*) AS cnt FROM sociallogin WHERE (' . implode(') OR (', self::_getUnneededData()) . ')');
+		return $stmt ? intval($stmt->fetchAll()[0]->cnt) : 0;
 	}
 
 	function procSocialloginAdminDeleteLogRecord()

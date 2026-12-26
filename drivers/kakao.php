@@ -120,8 +120,10 @@ class Kakao extends Base
 		// properties는 지원이 중단된 위치이지만 기존 회원의 정보가 사라지지 않도록 예비로 사용
 		$profileValue['user_name'] = ($account['profile']['nickname'] ?? $profile['properties']['nickname'] ?? '') ?: 'Kakao User';
 		$profileValue['profile_image'] = $account['profile']['profile_image_url'] ?? $profile['properties']['profile_image'] ?? '';
-		$profileValue['url'] = 'https://www.kakao.com/talk';
-		$profileValue['etc'] = $profile;
+		// 카카오는 프로필 주소를 제공하지 않음
+		$profileValue['url'] = '';
+		// 가입할 때 회원 정보에 입력할 항목만 사용
+		$profileValue['etc'] = ['kakao_account' => array_intersect_key($account, array_flip(['birthyear', 'birthday', 'birthday_type']))];
 
 		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('kakao', 'profile', $profileValue);
 		
