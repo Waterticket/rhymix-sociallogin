@@ -1,8 +1,7 @@
 {{-- 기본 서비스(Google, Naver, Kakao, X, Apple)의 추가 및 수정 --}}
 @php
-	$steps = array_values(array_unique(array_merge(['register'], array_column($service_fields, 'step'))));
-	// 수정할 때는 키 입력 단계부터 표시
-	$initial_step = $is_new ? 0 : 1;
+	// 수정할 때는 선택한 단계나 키 입력 단계부터 표시
+	$initial_step = $is_new ? 0 : max(0, min(intval($step ?? 1), count($steps) - 1));
 @endphp
 @include('_header')
 
@@ -55,10 +54,6 @@
 						<input type="file" name="apple_file" id="apple_file" class="sla-input" accept=".p8" aria-describedby="apple_file_help" @required(!$has_apple_file) />
 						<p class="sla-help" id="apple_file_help">{{ $has_apple_file ? $lang->about_apple_key_file_saved : $lang->about_apple_key_file }}</p>
 					</div>
-				@endif
-
-				@if ($is_new && $step_index === count($steps) - 1)
-					@include('_switch_field', ['name' => 'enabled', 'title' => $lang->enable_after_save, 'description' => $lang->about_enable_after_save, 'value' => 'Y'])
 				@endif
 			</section>
 		@endforeach

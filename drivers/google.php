@@ -8,6 +8,19 @@ class Google extends Base
 	const GOOGLE_OAUTH2_URI = 'https://oauth2.googleapis.com/';
 	const GOOGLE_USERINFO_URI = 'https://openidconnect.googleapis.com/v1/userinfo';
 
+	public function checkCredentials(): string
+	{
+		$this->requestAPI('token', [
+			'code'          => 'sociallogin-credential-check',
+			'grant_type'    => 'authorization_code',
+			'client_id'     => $this->config->google_client_id,
+			'client_secret' => $this->config->google_client_secret,
+			'redirect_uri'  => getNotEncodedFullUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback', 'service', 'google'),
+		]);
+
+		return $this->_judgeCredentials();
+	}
+
 	/**
 	 * @brief Auth 로그인 링크를 생성
 	 * @param string $type
@@ -165,6 +178,7 @@ class Google extends Base
 			'token',
 			'revoke'
 		)) ? self::GOOGLE_OAUTH2_URI . $url : $url, empty($post) ? 'GET' : 'POST', $post, $authorization ? ['Authorization' => 'Bearer ' . $authorization] : [], [], ['timeout' => 3]);
+		$this->_recordError($response);
 
 		return $response->getStatusCode() === 200 ? json_decode(strval($response->getBody()), true) : null;
 	}

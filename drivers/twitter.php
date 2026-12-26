@@ -7,6 +7,19 @@ class Twitter extends Base
 	const TWITTER_AUTHORIZE_URI = 'https://x.com/i/oauth2/authorize';
 	const TWITTER_API_URI = 'https://api.x.com/2/';
 
+	public function checkCredentials(): string
+	{
+		$this->requestAPI('oauth2/token', [
+			'code'          => 'sociallogin-credential-check',
+			'grant_type'    => 'authorization_code',
+			'redirect_uri'  => getNotEncodedFullUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback', 'service', 'twitter'),
+			'code_verifier' => 'sociallogin-credential-check',
+		]);
+
+		// X는 인증 코드가 틀리면 invalid_request로 응답하기도 하므로 설명까지 확인
+		return $this->_judgeCredentials('/\binvalid_grant\b|authorization code/i', '/\b(?:invalid|unauthorized)_client\b|authorization header/i');
+	}
+
 	/**
 	 * @brief Auth 로그인 링크를 생성
 	 * @param string $type
@@ -218,6 +231,7 @@ class Twitter extends Base
 		}
 
 		$response = \Rhymix\Framework\HTTP::request(self::TWITTER_API_URI . $url, $post ? 'POST' : 'GET', $post, $headers, [], ['timeout' => 5]);
+		$this->_recordError($response);
 		$result = json_decode(strval($response->getBody()));
 
 		return is_object($result) ? $result : new \stdClass;

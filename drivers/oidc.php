@@ -77,6 +77,39 @@ class Oidc extends Base
 	}
 
 	/**
+	 * 제공자 정보와 서명키를 조회할 수 있는지 확인한 후 클라이언트 키를 점검
+	 */
+	public function checkCredentials(): string
+	{
+		$this->lastError = '';
+		try
+		{
+			OidcProvider::getJwks(OidcProvider::getMetadata($this->provider)['jwks_uri'], true);
+		}
+		catch (\Throwable $e)
+		{
+			$this->lastError = $e instanceof Exception ? lang($e->getMessage()) : 'discovery';
+			return 'invalid';
+		}
+
+		try
+		{
+			$this->requestToken([
+				'grant_type'    => 'authorization_code',
+				'code'          => 'sociallogin-credential-check',
+				'redirect_uri'  => $this->getRedirectUri(),
+				'code_verifier' => str_repeat('sociallogin', 4),
+			]);
+		}
+		catch (\Throwable $e)
+		{
+			$this->lastError = $e instanceof Exception ? lang($e->getMessage()) : 'token';
+		}
+
+		return $this->_judgeCredentials();
+	}
+
+	/**
 	 * @brief 인증 URL 생성
 	 */
 	public function createAuthUrl(string $type = 'login'): string

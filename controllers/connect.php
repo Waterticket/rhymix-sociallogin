@@ -13,6 +13,7 @@ use Rhymix\Framework\Exception;
 use Rhymix\Modules\Sociallogin\Base;
 use Rhymix\Modules\Sociallogin\Models\Agreement as AgreementModel;
 use Rhymix\Modules\Sociallogin\Models\Config as ConfigModel;
+use Rhymix\Modules\Sociallogin\Models\Service as ServiceModel;
 use Rhymix\Modules\Sociallogin\Models\User as UserModel;
 
 class Connect extends Base
@@ -27,8 +28,9 @@ class Connect extends Base
 	 **/
 	public function procSocialloginCallback()
 	{
-		// 서비스 체크
-		if (!($service = Context::get('service')) || !in_array($service, self::getConfig()->sns_services))
+		// 서비스 체크. 꺼진 서비스도 관리자가 테스트할 수 있으므로, 사용 여부는 인증 세션을 확인할 수 있을 때 체크
+		$service = strval(Context::get('service'));
+		if (!self::isSupportedService($service) || !ServiceModel::isRegistered($service))
 		{
 			throw new InvalidRequest;
 		}
@@ -42,6 +44,13 @@ class Connect extends Base
 		if ($service === 'apple' && $_SERVER['REQUEST_METHOD'] === 'POST')
 		{
 			$oDriver->relayResponse();
+		}
+
+		// 사용하지 않는 서비스는 관리자의 연결 테스트만 허용
+		$is_test = ($_SESSION['sociallogin_auth']['type'] ?? null) === 'test';
+		if (!$is_test && !in_array($service, self::getConfig()->sns_services, true))
+		{
+			throw new InvalidRequest;
 		}
 
 		// 인증 세션 체크
@@ -60,6 +69,12 @@ class Connect extends Base
 		if (!$type = $_SESSION['sociallogin_auth']['type'])
 		{
 			throw new InvalidRequest;
+		}
+
+		if ($is_test)
+		{
+			$this->_finishTest($oDriver);
+			return;
 		}
 
 		$_SESSION['sociallogin_current']['mid'] = $_SESSION['sociallogin_auth']['mid'];
@@ -186,6 +201,63 @@ class Connect extends Base
 				$this->setRedirectUrl($redirect_url);
 			}
 		}
+	}
+
+	/**
+	 * 관리자의 연결 테스트 결과를 세션에 저장하고 테스트 화면으로 이동. 가입, 로그인, 연결은 하지 않음
+	 *
+	 * 카카오처럼 토큰을 파기하면 앱 연결까지 끊는 서비스가 있으므로, 관리자의 기존 연결이 끊기지 않도록 토큰은 파기하지 않고 버리기만 함
+	 *
+	 * @param $oDriver \Rhymix\Modules\Sociallogin\Drivers\Base
+	 */
+	protected function _finishTest($oDriver): void
+	{
+		if (!$this->user->isAdmin())
+		{
+			unset($_SESSION['sociallogin_auth']);
+			throw new \Rhymix\Framework\Exceptions\NotPermitted;
+		}
+
+		$service = $oDriver->getService();
+		$previous_auth_data = self::getDriverAuthData($service);
+		unset($_SESSION['sociallogin_driver_auth'][$service]);
+
+		$result = ['service' => $service, 'failed_step' => '', 'error' => '', 'detail' => '', 'profile' => []];
+		try
+		{
+			$result['failed_step'] = 'login';
+			$output = $oDriver->authenticate();
+			if (!($output instanceof BaseObject) || $output->toBool())
+			{
+				$result['failed_step'] = 'profile';
+				$output = $oDriver->getSNSUserInfo();
+			}
+
+			if ($output instanceof BaseObject && !$output->toBool())
+			{
+				$result['error'] = lang($output->getMessage());
+				$result['detail'] = $oDriver->getLastError();
+			}
+			else
+			{
+				$result['failed_step'] = '';
+				$result['profile'] = ServiceModel::getTestProfile($oDriver);
+			}
+		}
+		catch (\Throwable $e)
+		{
+			$result['error'] = lang('sociallogin.msg_errer_api_connect');
+			$result['detail'] = mb_substr($e->getMessage(), 0, 300);
+		}
+
+		unset($_SESSION['sociallogin_auth'], $_SESSION['sociallogin_driver_auth'][$service]);
+		if ($previous_auth_data)
+		{
+			$_SESSION['sociallogin_driver_auth'][$service] = $previous_auth_data;
+		}
+
+		$_SESSION['sociallogin_test_result'] = $result;
+		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', 'dispSocialloginAdminServiceTest', 'service', $service, 'tested', 'Y'));
 	}
 
 	/**

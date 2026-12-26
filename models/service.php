@@ -67,6 +67,19 @@ class Service extends Base
 	];
 
 	/**
+	 * OpenID Connect의 입력 단계
+	 */
+	public const OIDC_STEPS = ['oidc_basic', 'oidc_issuer', 'oidc_client', 'oidc_scope', 'oidc_button'];
+
+	/**
+	 * 기본 서비스의 입력 단계
+	 */
+	public static function getSteps(string $service): array
+	{
+		return array_values(array_unique(array_merge(['register'], array_column(self::FIELDS[$service], 'step'))));
+	}
+
+	/**
 	 * 추가된 서비스인지 확인. 예전 설정에서 키 없이 사용하도록 선택한 서비스도 화면에서 끌 수 있도록 포함
 	 */
 	public static function isRegistered(string $service): bool
@@ -107,6 +120,27 @@ class Service extends Base
 			];
 		}
 		return $list;
+	}
+
+	/**
+	 * 연결 테스트 화면에 표시할 프로필. 고유 ID와 이메일은 일부만 표시
+	 *
+	 * @param \Rhymix\Modules\Sociallogin\Drivers\Base $driver
+	 */
+	public static function getTestProfile($driver): array
+	{
+		$profile = self::getDriverAuthData($driver->getService())->profile;
+		$id = strval($profile['sns_id'] ?? '');
+		$email = strval($profile['email_address'] ?? '');
+		$image = $profile['profile_image'] ?? '';
+
+		return [
+			'id' => mb_substr($id, 0, min(4, intdiv(mb_strlen($id), 2))) . '****',
+			'name' => strval($profile['user_name'] ?? ''),
+			'email' => $email === '' ? '' : preg_replace('/^(.{1,2}).*(@.*)$/u', '$1***$2', $email),
+			'image' => OidcProvider::isValidUrl($image) ? $image : '',
+			'extra' => array_keys(array_filter(get_object_vars($driver->getProfileExtend()))),
+		];
 	}
 
 	/**

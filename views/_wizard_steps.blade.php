@@ -8,4 +8,17 @@
 			</button>
 		</li>
 	@endforeach
+	<li>
+		@if ($is_new)
+			<button type="button" disabled>
+				<span class="sla-step-no">{{ count($steps) + 1 }}</span>
+				<span>{{ $lang->service_step_test }}</span>
+			</button>
+		@else
+			<a href="@url(['module' => 'admin', 'act' => 'dispSocialloginAdminServiceTest', 'service' => $service_key])">
+				<span class="sla-step-no">{{ count($steps) + 1 }}</span>
+				<span>{{ $lang->service_step_test }}</span>
+			</a>
+		@endif
+	</li>
 </ol>

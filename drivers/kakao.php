@@ -15,6 +15,17 @@ class Kakao extends Base
 		return !empty($this->config->kakao_client_id);
 	}
 
+	public function checkCredentials(): string
+	{
+		$this->requestToken([
+			'code'         => 'sociallogin-credential-check',
+			'grant_type'   => 'authorization_code',
+			'redirect_uri' => getNotEncodedFullUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback', 'service', 'kakao'),
+		]);
+
+		return $this->_judgeCredentials();
+	}
+
 	/**
 	 * @brief Auth 로그인 링크를 생성
 	 * @param string $type
@@ -232,6 +243,7 @@ class Kakao extends Base
 		}
 
 		$response = \Rhymix\Framework\HTTP::request(($url == 'token') ? self::KAKAO_OAUTH2_URI . 'token' : self::KAKAO_API_URI . $url, 'POST', $post, $headers, [], ['timeout' => 3]);
+		$this->_recordError($response);
 		$result = json_decode(strval($response->getBody()), true);
 
 		return is_array($result) ? $result : [];

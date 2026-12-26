@@ -48,6 +48,30 @@ class Apple extends Base
 	}
 
 	/**
+	 * Apple은 실제 인증 코드와 형식이 다르면 키가 틀려도 invalid_grant를 반환하므로, 같은 형식의 가짜 코드로 점검
+	 */
+	public function checkCredentials(): string
+	{
+		$this->lastError = '';
+		try
+		{
+			$this->getProvider()->getAccessToken('authorization_code', ['code' => 'c' . str_repeat('0', 31) . '.0.aaaa.' . str_repeat('A', 22)]);
+		}
+		catch (\DomainException | \InvalidArgumentException $e)
+		{
+			// 키 파일을 읽거나 서명할 수 없는 경우
+			$this->lastError = $e->getMessage();
+			return 'invalid';
+		}
+		catch (\Throwable $e)
+		{
+			$this->lastError = $e->getMessage();
+		}
+
+		return $this->_judgeCredentials();
+	}
+
+	/**
 	 * @brief 인증 URL 생성
 	 */
 	function createAuthUrl(string $type = 'login'): string

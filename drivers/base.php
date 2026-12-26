@@ -10,7 +10,12 @@ abstract class Base
 	protected $token;
 	protected $config;
 	protected $driver;
-	
+
+	/**
+	 * 마지막 API 요청의 오류. 관리자의 연결 테스트 화면에만 표시하며, 성공했으면 빈 문자열
+	 */
+	protected $lastError = '';
+
 	/**
 	 * Get a singleton instance of a driver class.
 	 */
@@ -55,6 +60,54 @@ abstract class Base
 	public function isConfigured(): bool
 	{
 		return !empty($this->config->{$this->service . '_client_id'}) && !empty($this->config->{$this->service . '_client_secret'});
+	}
+
+	/**
+	 * 가짜 인증 코드로 토큰을 요청하여 저장된 API 키를 점검. 키가 틀리면 코드보다 키 오류가 먼저 반환되는 것을 이용
+	 *
+	 * @return string valid, invalid 또는 판단할 수 없으면 unknown. 자세한 원인은 getLastError()로 확인
+	 */
+	public function checkCredentials(): string
+	{
+		return 'unknown';
+	}
+
+	public function getLastError(): string
+	{
+		return $this->lastError;
+	}
+
+	/**
+	 * API 응답에서 오류 내용을 기록
+	 */
+	protected function _recordError(\Psr\Http\Message\ResponseInterface $response): void
+	{
+		$status = $response->getStatusCode();
+		$body = json_decode(strval($response->getBody()), true);
+		$body = is_array($body) ? $body : [];
+		if ($status >= 200 && $status < 300 && empty($body['error']))
+		{
+			$this->lastError = '';
+			return;
+		}
+
+		$this->lastError = mb_substr(implode(' / ', array_filter([
+			$body['error_code'] ?? null,
+			$body['error'] ?? $body['title'] ?? null,
+			$body['error_description'] ?? $body['msg'] ?? $body['message'] ?? $body['detail'] ?? null,
+		], 'is_string')), 0, 300) ?: ($status ? 'HTTP ' . $status : 'connection error');
+	}
+
+	/**
+	 * 키 점검 요청의 오류를 판정
+	 */
+	protected function _judgeCredentials(string $valid_pattern = '/\binvalid_grant\b/', string $invalid_pattern = '/\b(?:invalid|unauthorized)_client\b/'): string
+	{
+		if (preg_match($invalid_pattern, $this->lastError))
+		{
+			return 'invalid';
+		}
+		return preg_match($valid_pattern, $this->lastError) ? 'valid' : 'unknown';
 	}
 
 	/**

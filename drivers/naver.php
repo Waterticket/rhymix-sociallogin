@@ -7,6 +7,22 @@ class Naver extends Base
 	const NAVER_OAUTH2_URI = 'https://nid.naver.com/oauth2.0/';
 	
 	/**
+	 * 네이버는 인증 코드 방식에서 키보다 코드를 먼저 확인하므로, 가짜 refresh 토큰으로 점검
+	 */
+	public function checkCredentials(): string
+	{
+		$this->requestAPI('token', [
+			'refresh_token' => 'sociallogin-credential-check',
+			'grant_type'    => 'refresh_token',
+			'client_id'     => $this->config->naver_client_id,
+			'client_secret' => $this->config->naver_client_secret,
+		]);
+
+		// 오류 코드는 모두 invalid_request이므로 설명으로 구분 (키가 틀리면 invalid client_info)
+		return $this->_judgeCredentials('/refresh.?token/i', '/client/i');
+	}
+
+	/**
 	 * @brief Auth 로그인 링크를 생성
 	 * @param string $type
 	 * @return string
@@ -220,6 +236,7 @@ class Naver extends Base
 		}
 
 		$response = \Rhymix\Framework\HTTP::request(in_array($url, ['token', 'revoke'], true) ? self::NAVER_OAUTH2_URI . $url : $url, empty($post) ? 'GET' : 'POST', $post, $headers, [], ['timeout' => 3]);
+		$this->_recordError($response);
 
 		return $response->getStatusCode() === 200 ? json_decode(strval($response->getBody()), true) : null;
 	}

@@ -94,6 +94,10 @@ document.addEventListener('DOMContentLoaded', function() {
 	if (document.getElementById('oidc_discover')) {
 		initOidcForm();
 	}
+	const serviceTest = document.getElementById('service_test');
+	if (serviceTest) {
+		initServiceTest(serviceTest);
+	}
 
 	function getErrorMessage(data, element) {
 		return data && data.error && data.message ? data.message : element.dataset.failed;
@@ -206,6 +210,92 @@ document.addEventListener('DOMContentLoaded', function() {
 				error.hidden = false;
 			});
 		});
+	}
+
+	/* 연결 테스트 */
+	function initServiceTest(container) {
+		const service = container.dataset.service;
+
+		/* API 키 점검 */
+		const item = document.getElementById('key_check');
+		const checkButton = item.querySelector('[data-check-key]');
+		const message = item.querySelector('[data-message]');
+		const detail = item.querySelector('[data-detail]');
+
+		function showCheck(status, text, detailText) {
+			item.dataset.status = status;
+			message.textContent = text;
+			detail.textContent = detailText || '';
+			detail.hidden = !detailText;
+			checkButton.disabled = status === 'checking';
+		}
+		function checkKey() {
+			showCheck('checking', checkButton.dataset.checking);
+			Rhymix.ajax('sociallogin.procSocialloginAdminCheckService', { service: service }, function(data) {
+				showCheck(data.status, data.status_message, data.detail);
+			}, function(data) {
+				showCheck('unknown', getErrorMessage(data, checkButton));
+			});
+		}
+		checkButton.addEventListener('click', checkKey);
+		if (container.dataset.check === 'Y') {
+			checkKey();
+		}
+
+		/* 로그인 테스트. 팝업이 차단되면 현재 창에서 진행 */
+		const form = document.getElementById('login_test_form');
+		let isResult = container.dataset.tested === 'Y';
+		form.addEventListener('submit', function() {
+			// 결과가 표시된 창에서 다시 테스트하면 새 창의 결과를 받아야 함
+			isResult = false;
+			const popup = window.open('', 'sociallogin_test', 'width=600,height=760');
+			form.target = popup ? 'sociallogin_test' : '_self';
+			if (popup) {
+				const waiting = document.getElementById('login_test_waiting');
+				waiting.textContent = waiting.dataset.message;
+				popup.focus();
+			}
+		});
+
+		// 서비스에 따라 window.opener를 사용할 수 없으므로 BroadcastChannel로 원래 화면에 알림. 원래 화면이 없으면 팝업에 결과를 그대로 표시
+		if (window.BroadcastChannel) {
+			const channel = new BroadcastChannel('sociallogin_test');
+			channel.addEventListener('message', function(event) {
+				if (event.data.service !== service) {
+					return;
+				}
+				if (isResult && event.data.type === 'received') {
+					window.close();
+				} else if (!isResult && event.data.type === 'finished') {
+					channel.postMessage({ type: 'received', service: service });
+					window.location.reload();
+				}
+			});
+			if (isResult) {
+				channel.postMessage({ type: 'finished', service: service });
+				// 새로고침했을 때 완료 알림을 다시 보내지 않도록 주소에서 제거
+				const url = new URL(window.location.href);
+				url.searchParams.delete('tested');
+				window.history.replaceState(null, '', url);
+			}
+		}
+
+		/* 테스트 후 서비스 켜기 */
+		const enableButton = container.querySelector('[data-enable-service]');
+		if (enableButton) {
+			enableButton.addEventListener('click', function() {
+				const error = document.getElementById('test_error');
+				enableButton.disabled = true;
+				error.hidden = true;
+				Rhymix.ajax('sociallogin.procSocialloginAdminToggleService', { service: service, enabled: 'Y' }, function() {
+					window.location.href = enableButton.dataset.redirect;
+				}, function(data) {
+					enableButton.disabled = false;
+					error.textContent = getErrorMessage(data, error);
+					error.hidden = false;
+				});
+			});
+		}
 	}
 
 	/* OpenID Connect */

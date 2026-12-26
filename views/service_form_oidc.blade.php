@@ -1,8 +1,7 @@
 {{-- OpenID Connect 제공자의 추가 및 수정 --}}
 @php
-	$steps = ['oidc_basic', 'oidc_issuer', 'oidc_client', 'oidc_scope', 'oidc_button'];
-	// 수정할 때는 키 입력 단계부터 표시
-	$initial_step = $is_new ? 0 : 2;
+	// 수정할 때는 선택한 단계나 키 입력 단계부터 표시
+	$initial_step = $is_new ? 0 : max(0, min(intval($step ?? 2), count($steps) - 1));
 	$has_secret = $oidc_provider->client_secret !== '';
 	// 예전에 업로드와 URL을 모두 저장했다면 실제로 표시되는 업로드 아이콘을 선택
 	$use_icon_url = $oidc_provider->icon_file === '' && $oidc_provider->icon_url !== '';
@@ -154,9 +153,6 @@
 				@endforeach
 			</div>
 			<p class="sla-help" id="color_help">{{ $lang->about_oidc_colors }}</p>
-			@if ($is_new)
-				@include('_switch_field', ['name' => 'enabled', 'title' => $lang->enable_after_save, 'description' => $lang->about_enable_after_save, 'value' => 'Y'])
-			@endif
 		</section>
 
 		@include('_wizard_actions')

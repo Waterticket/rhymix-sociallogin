@@ -66,6 +66,7 @@ class Admin extends Base
 		$is_oidc = OidcProvider::isValidKey($service);
 		Context::set('service_key', $service);
 		Context::set('is_new', !Service::isRegistered($service));
+		Context::set('steps', $is_oidc ? Service::OIDC_STEPS : Service::getSteps($service));
 		Context::set('service_title', $is_oidc ? (OidcProvider::getProvider($service)->name ?? '') ?: 'OpenID Connect' : self::getServiceName($service));
 		Context::set('manual_url', Service::MANUAL_URLS[$is_oidc ? 'oidc' : $service]);
 		Context::set('console_url', Service::CONSOLE_URLS[$service] ?? '');
@@ -83,6 +84,34 @@ class Admin extends Base
 		}
 
 		$this->setTemplateFile($is_oidc ? 'service_form_oidc' : 'service_form');
+	}
+
+	/**
+	 * 서비스 연결 테스트. 서비스를 저장하면 이어서 표시
+	 */
+	function dispSocialloginAdminServiceTest()
+	{
+		$service = strval(Context::get('service'));
+		if (!self::isSupportedService($service) || !Service::isRegistered($service))
+		{
+			throw new \Rhymix\Framework\Exceptions\TargetNotFound;
+		}
+
+		$result = $_SESSION['sociallogin_test_result'] ?? null;
+		$is_oidc = OidcProvider::isValidKey($service);
+		Context::set('service_key', $service);
+		Context::set('service_title', self::getServiceName($service));
+		Context::set('steps', $is_oidc ? Service::OIDC_STEPS : Service::getSteps($service));
+		Context::set('is_enabled', in_array($service, self::getConfig()->sns_services, true));
+		Context::set('is_configured', self::getDriver($service)->isConfigured());
+		Context::set('test_result', ($result['service'] ?? '') === $service ? $result : null);
+		Context::set('is_tested', Context::get('tested') === 'Y');
+		Context::set('service_notice', $is_oidc ? '' : lang('sociallogin.notice_' . $service));
+		Context::set('manual_url', Service::MANUAL_URLS[$is_oidc ? 'oidc' : $service]);
+		Context::set('console_url', Service::CONSOLE_URLS[$service] ?? '');
+		Context::set('urls_to_register', Service::getUrlsToRegister($service));
+
+		$this->setTemplateFile('service_test');
 	}
 
 	function dispSocialloginAdminSetting()
@@ -234,11 +263,6 @@ class Admin extends Base
 			}
 		}
 
-		if ($is_new)
-		{
-			Service::setEnabled($config, $service, ($args->enabled ?? '') === 'Y');
-		}
-
 		$output = getController('module')->insertModuleConfig('sociallogin', $config);
 		$is_saved = $output->toBool();
 
@@ -256,9 +280,74 @@ class Admin extends Base
 			return $output;
 		}
 
-		// AJAX로 저장해도 이동한 목록 화면에 결과를 표시
+		// 키가 바뀌었을 수 있으므로 이전 테스트 결과는 표시하지 않음
+		unset($_SESSION['sociallogin_test_result']);
+
+		// AJAX로 저장해도 이동한 테스트 화면에 결과를 표시. 새로 추가한 서비스는 테스트한 후 켜도록 꺼진 상태로 저장
 		Context::setValidatorMessage('', lang($is_new ? 'sociallogin.msg_service_added' : 'success_updated'), 'info');
-		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', 'dispSocialloginAdminSettingApi'));
+		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', 'dispSocialloginAdminServiceTest', 'service', $service));
+	}
+
+	/**
+	 * 저장된 API 키 점검 (로그인하지 않고 확인)
+	 */
+	function procSocialloginAdminCheckService()
+	{
+		$driver = self::_getDriverToTest();
+		$status = $driver->checkCredentials();
+
+		$this->add('status', $status);
+		$this->add('status_message', lang('sociallogin.msg_test_key_' . $status));
+		$this->add('detail', $status === 'valid' ? '' : $driver->getLastError());
+	}
+
+	/**
+	 * 로그인 테스트 시작. 결과는 procSocialloginCallback에서 처리
+	 */
+	function procSocialloginAdminStartTest()
+	{
+		$driver = self::_getDriverToTest();
+		$service = $driver->getService();
+
+		unset($_SESSION['sociallogin_test_result']);
+		$_SESSION['sociallogin_auth'] = [
+			'service' => $service,
+			'type' => 'test',
+			'mid' => '',
+			'redirect' => '',
+			'state' => \Rhymix\Framework\Security::getRandom(32),
+		];
+
+		try
+		{
+			$this->setRedirectUrl($driver->createAuthUrl('login'));
+		}
+		catch (\Throwable $e)
+		{
+			// OpenID Connect 제공자 정보를 불러오지 못한 경우 등
+			unset($_SESSION['sociallogin_auth']);
+			$_SESSION['sociallogin_test_result'] = ['service' => $service, 'failed_step' => 'login', 'error' => lang($e->getMessage()), 'detail' => '', 'profile' => []];
+			$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', 'dispSocialloginAdminServiceTest', 'service', $service, 'tested', 'Y'));
+		}
+	}
+
+	/**
+	 * 테스트할 서비스의 드라이버. 꺼진 서비스도 테스트할 수 있음
+	 */
+	protected static function _getDriverToTest(): \Rhymix\Modules\Sociallogin\Drivers\Base
+	{
+		$service = strval(Context::get('service'));
+		if (!self::isSupportedService($service) || !Service::isRegistered($service))
+		{
+			throw new \Rhymix\Framework\Exceptions\TargetNotFound;
+		}
+
+		$driver = self::getDriver($service);
+		if (!$driver->isConfigured())
+		{
+			throw new Exception('sociallogin.msg_service_not_configured');
+		}
+		return $driver;
 	}
 
 	/**
