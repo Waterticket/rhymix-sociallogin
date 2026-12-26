@@ -41,6 +41,7 @@ $lang->about_twitter_client_id = '<a href="https://console.x.com" target="_blank
 $lang->about_twitter_client_secret = '<a href="https://console.x.com" target="_blank">X Developer Console</a>에서 발급받은 OAuth 2.0 Client Secret을 입력해주세요. 아래 Callback URL도 앱 설정에 똑같이 등록해야 합니다.';
 $lang->msg_twitter_access_denied = 'X 로그인 동의를 취소했습니다.';
 $lang->msg_twitter_api_error = 'X 로그인 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요. (오류 코드 : %s)';
+$lang->msg_twitter_suspended_api_paid = 'X 로그인 시 정지 계정 판별 API는 유료화되었습니다. 정지 계정 검증 기능을 활성화하신 경우 과금에 유의하세요.';
 $lang->msg_not_confirm_email_sns = '%s 계정에서 이메일 주소를 확인할 수 없습니다. 이 경우 수동으로 이메일 주소를 확인 받아야 로그인을 할 수 있습니다. <br/>입력후에는 인증메일이 발송되며, 메일을 확인해야 로그인에 성공할 수 있습니다.<br/> <br/>첫 로그인에서만 이메일 주소를 확인하며, 다음부터는 확인하지 않습니다.';
 $lang->msg_mail_auth_valid_hour = '발송된 인증메일은 %s시간 동안 유효합니다.';
 $lang->confirm_email_address = '이메일 주소 확인';
