@@ -87,6 +87,11 @@ document.addEventListener('DOMContentLoaded', function() {
 		});
 	});
 
+	const appleFileCheck = document.getElementById('apple_file_check');
+	if (appleFileCheck) {
+		checkAppleFile(appleFileCheck);
+	}
+
 	const wizard = root.querySelector('[data-wizard]');
 	if (wizard) {
 		initWizard(wizard, document.getElementById('oidc_discover') ? initOidcForm(wizard) : null);
@@ -98,6 +103,40 @@ document.addEventListener('DOMContentLoaded', function() {
 
 	function getErrorMessage(data, element) {
 		return data && data.error && data.message ? data.message : element.dataset.failed;
+	}
+
+	/* 애플 키 파일과 같은 폴더에 만든 임시 파일에 실제로 접근해 보고, 차단된 경우가 아니면 경고를 표시 */
+	function checkAppleFile(form) {
+		const action = 'sociallogin.procSocialloginAdminCheckAppleFile';
+		const show = function(result) {
+			form.className = result === 'exposed' ? 'sla-alert is-error' : 'sla-notice';
+			form.querySelectorAll('[data-result]').forEach(function(element) {
+				element.hidden = element.dataset.result !== result;
+			});
+			form.hidden = result === 'safe';
+		};
+
+		Rhymix.ajax(action, {}, function(data) {
+			fetch(data.url, { credentials: 'omit', cache: 'no-store' }).then(function(response) {
+				return response.text().then(function(text) {
+					if (response.ok && text.trim() === data.token) {
+						return 'exposed';
+					}
+					// 일시적인 서버 오류나 요청 제한을 차단된 것으로 판단하지 않음
+					return response.status >= 500 || response.status === 429 ? 'unknown' : 'safe';
+				});
+			}).catch(function() {
+				return 'unknown';
+			}).then(function(result) {
+				show(result);
+				Rhymix.ajax(action, { finished_token: data.token }, function() {}, function() {
+					return false;
+				});
+			});
+		}, function() {
+			show('unknown');
+			return false;
+		});
 	}
 
 	/* 단계별 입력 */

@@ -15,6 +15,11 @@ class User extends Base
 	public const LEAVE_AUTH_LIFETIME = 600;
 
 	/**
+	 * SNS 추가 연결과 비밀번호 변경을 위한 본인 확인의 유효 시간 (초)
+	 */
+	public const RECHECK_AUTH_LIFETIME = 600;
+
+	/**
 	 * @brief 회원 SNS
 	 */
 	public static function getMemberSnsList($member_srl = null, $type = 'login')
@@ -76,6 +81,16 @@ class User extends Base
 		$auth = $_SESSION['sociallogin_leave_auth'] ?? null;
 
 		return $auth && $auth['member_srl'] === Session::getMemberSrl() && $auth['time'] > time() - self::LEAVE_AUTH_LIFETIME;
+	}
+
+	/**
+	 * 현재 로그인한 회원이 새로운 SNS를 연결하기 위한 본인 확인을 마쳤는지 확인
+	 */
+	public static function isRegisterVerified(): bool
+	{
+		$auth = $_SESSION['sociallogin_register_auth'] ?? null;
+
+		return $auth && $auth['member_srl'] === Session::getMemberSrl() && $auth['time'] > time() - self::RECHECK_AUTH_LIFETIME;
 	}
 
 	/**

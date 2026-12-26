@@ -113,6 +113,13 @@ class Connect extends Base
 			switch($type)
 			{
 				case 'register':
+					// 콜백을 직접 호출하거나 인증하는 동안 본인 확인이 만료된 경우
+					if (!UserModel::isRegisterVerified())
+					{
+						$error = lang('sociallogin.msg_register_auth_required');
+						break;
+					}
+
 					$msg = 'msg_success_sns_register';
 
 					$output = $this->registerSns($oDriver);
@@ -764,7 +771,16 @@ class Connect extends Base
 
 		if($type == 'recheck')
 		{
-			$_SESSION['rechecked_password_step'] = 'VALIDATE_PASSWORD';
+			// SNS 추가 연결을 위한 본인 확인은 비밀번호 변경이나 회원정보 수정에 사용할 수 없도록 따로 기록
+			if (($_SESSION['sociallogin_target'] ?? '') === 'dispSocialloginSnsManage')
+			{
+				$_SESSION['sociallogin_register_auth'] = ['member_srl' => $this->user->member_srl, 'time' => time()];
+			}
+			else
+			{
+				$_SESSION['rechecked_password_step'] = 'VALIDATE_PASSWORD';
+				$_SESSION['sociallogin_recheck_time'] = time();
+			}
 		}
 
 		return true;

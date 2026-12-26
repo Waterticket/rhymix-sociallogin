@@ -121,6 +121,14 @@ class User extends Base
 			throw new Exception('already_logged');
 		}
 
+		// 새로운 SNS를 연결하려면 먼저 비밀번호 또는 이미 연결된 SNS로 본인 확인
+		if ($type == 'register' && !UserModel::isRegisterVerified())
+		{
+			$_SESSION['sociallogin_target'] = 'dispSocialloginSnsManage';
+			$this->setRedirectUrl(getNotEncodedUrl('', 'mid', 'member', 'act', 'dispSocialloginMemberAuthRecheck'));
+			return;
+		}
+
 		// API 키가 없으면 SNS로 이동하지 않고 중단. 관리자가 설정 누락을 알 수 있도록 버튼은 숨기지 않음
 		if (!$oDriver->isConfigured())
 		{
@@ -753,7 +761,38 @@ class User extends Base
 		}
 		Context::set('member_sns_list', $userSNSList);
 
+		// SNS 추가 연결은 SNS로 가입한 회원이 아니면 비밀번호로도 본인 확인 가능
+		Context::set('use_password_auth', $_SESSION['sociallogin_target'] === 'dispSocialloginSnsManage' && !UserModel::getSignupSnsList(Session::getMemberSrl()));
+
 		$this->setTemplateFile('recheck_auth');
+	}
+
+	/**
+	 * 새로운 SNS를 연결하기 위한 비밀번호 확인. SNS로 가입한 회원은 이미 연결된 SNS로만 인증 가능
+	 */
+	public function procSocialloginMemberAuthPassword()
+	{
+		if (!$this->user->isMember())
+		{
+			throw new \Rhymix\Framework\Exceptions\MustLogin;
+		}
+
+		$member_srl = $this->user->member_srl;
+		if (UserModel::getSignupSnsList($member_srl))
+		{
+			throw new \Rhymix\Framework\Exceptions\NotPermitted;
+		}
+
+		if (!MemberModel::isValidPassword(MemberModel::getMemberInfoByMemberSrl($member_srl)->password, trim(strval(Context::get('password'))), $member_srl))
+		{
+			throw new Exception(lang('member.invalid_password'));
+		}
+
+		$_SESSION['sociallogin_register_auth'] = ['member_srl' => $member_srl, 'time' => time()];
+		unset($_SESSION['sociallogin_target']);
+
+		$this->setMessage('msg_register_auth_success');
+		$this->setRedirectUrl(getNotEncodedUrl('', 'mid', 'member', 'act', 'dispSocialloginSnsManage'));
 	}
 
 	public function dispSocialloginMemberModifyPassword()
@@ -830,11 +869,21 @@ class User extends Base
 			return $output;
 		}
 
+		// 다시 변경하려면 재인증하도록 재인증 상태 제거
+		unset($_SESSION['rechecked_password_step'], $_SESSION['sociallogin_recheck_time']);
+
 		// Log out all other sessions.
 		if ($config->password_change_invalidate_other_sessions === 'Y')
 		{
 			\Rhymix\Framework\Session::destroyOtherSessions($member_srl);
 		}
+
+		// Insert auth log
+		MemberController::insertAuthLog($member_srl, 'password_change', (object)['type' => 'modify']);
+
+		// Clear cache and set session refresh flag
+		MemberController::clearMemberCache($member_srl);
+		$_SESSION['RHYMIX']['next_refresh'] = true;
 
 		$oMemberController->add('member_srl', $member_srl);
 		$oMemberController->setMessage('member.msg_password_changed');

@@ -39,6 +39,7 @@
 		<action name="procSocialloginConfirmEmailCode" class="Controllers\User" standalone="true" />
 		<action name="procSocialloginMemberAgreement" class="Controllers\User" standalone="true" />
 		<action name="procSocialloginMemberAddInfo" class="Controllers\User" standalone="true" />
+		<action name="procSocialloginMemberAuthPassword" class="Controllers\User" standalone="true" />
 		<action name="procSocialloginMemberModifyPassword" class="Controllers\User" standalone="true" />
 		<action name="procSocialloginMemberLeave" class="Controllers\User" standalone="true" />
 
@@ -55,6 +56,8 @@
 		<action name="procSocialloginAdminStartTest" class="Controllers\Admin" />
 		<action name="procSocialloginAdminToggleService" class="Controllers\Admin" />
 		<action name="procSocialloginAdminDeleteService" class="Controllers\Admin" />
+		<action name="procSocialloginAdminCheckAppleFile" class="Controllers\Admin" />
+		<action name="procSocialloginAdminMoveAppleFile" class="Controllers\Admin" />
 		<action name="procSocialloginAdminOidcDiscover" class="Controllers\Admin" />
 		<action name="procSocialloginAdminSetting" class="Controllers\Admin" />
 		<action name="procSocialloginAdminDeleteUnneededData" class="Controllers\Admin" />

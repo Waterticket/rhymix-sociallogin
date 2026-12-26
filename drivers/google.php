@@ -119,20 +119,16 @@ class Google extends Base
 	 */
 	function revokeToken(string $access_token = '')
 	{
-		// 토큰 체크
-		//TODO (BJRambo): is that access token empty?
-		if (!($token = $access_token ?: \Rhymix\Modules\Sociallogin\Base::getDriverAuthData('google')->token['refresh']))
+		// 토큰 체크 (다른 회원의 연결을 해제할 때 현재 세션의 토큰이 파기되지 않도록 전달받은 값만 사용)
+		if (!$access_token)
 		{
 			return;
 		}
 
-		if (isset($token))
-		{
-			// API 요청 : 토큰 파기
-			$this->requestAPI('revoke', array(
-				'token' => $token,
-			));
-		}
+		// API 요청 : 토큰 파기
+		$this->requestAPI('revoke', array(
+			'token' => $access_token,
+		));
 	}
 
 	/**

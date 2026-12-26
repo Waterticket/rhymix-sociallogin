@@ -4,12 +4,9 @@
 
 .sns_icon{padding:0 0 3px 28px;}
 .sns_icon.twitter{background:url(../img/twitter.png) no-repeat;}
-.sns_icon.facebook{background:url(../img/facebook.png) no-repeat;}
 .sns_icon.google{background:url(../img/google.png) no-repeat;}
 .sns_icon.naver{background:url(../img/naver.png) no-repeat;}
 .sns_icon.kakao{background:url(../img/kakao.png) no-repeat;}
-.sns_icon.discord{background:url(../img/discord.png) no-repeat;}
-.sns_icon.tiktok {background:url(../img/tiktok.svg) no-repeat; width:26px;height:26px;}
 
 .sociallogin_login{padding:0;margin:20px 0 0 0;list-style:none; overflow:hidden;}
 .sociallogin_login li{display:block;padding:0; margin-bottom:10px; text-align:center;}
@@ -26,13 +23,6 @@
 .sociallogin_twitter span.label {font-weight:bold;}
 .sociallogin_twitter span.icon {background: url('../img/btn_twitter.png') transparent 10px 50% no-repeat;display: inline-block;vertical-align: middle;width: 43px;height:40px;}
 .sociallogin_twitter span.buttonText {display:inline-block;vertical-align:middle;padding-left:10px;}
-
-.sociallogin_facebook .loginBtn {display:inline-block;background: #3B5998;color: white; width: 200px; border-radius:5px;text-align:left;}
-.sociallogin_facebook a.loginBtn {text-decoration:none;}
-.sociallogin_facebook .loginBtn:hover {background: #5577BD;cursor:hand;}
-.sociallogin_facebook span.label {font-weight:bold;}
-.sociallogin_facebook span.icon {background: url('../img/btn_facebook.png') transparent 10px 50% no-repeat;display: inline-block;vertical-align: middle;width: 43px;height:40px;}
-.sociallogin_facebook span.buttonText {display:inline-block;vertical-align:middle;padding-left:10px; font-size:12px;}
 
 .sociallogin_google .loginBtn {display:inline-block;background: #ffffff; font-family: 'Roboto-Medium'; color:#333333; width: 200px; border-radius:5px;text-align:left;}
 .sociallogin_google a.loginBtn {text-decoration:none;}
@@ -54,33 +44,12 @@
 .sociallogin_kakao span.icon {background: url('../img/btn_kakao.png') transparent 10px 50% no-repeat;display: inline-block;vertical-align: middle;width: 43px;height:40px;}
 .sociallogin_kakao span.buttonText {display:inline-block;vertical-align:middle;padding-left:10px;}
 
-.sociallogin_discord .loginBtn {display:inline-block;background: #7289da;color:white; width: 200px; border-radius:5px;text-align:left;}
-.sociallogin_discord a.loginBtn {text-decoration:none;}
-.sociallogin_discord .loginBtn:hover {background: #839dfb;cursor:hand;}
-.sociallogin_discord span.label {font-weight:bold;}
-.sociallogin_discord span.icon {background: url('../img/btn_discord.png') transparent 10px 50% no-repeat;display: inline-block;vertical-align: middle;width: 43px;height:40px;}
-.sociallogin_discord span.buttonText {display:inline-block;vertical-align:middle;padding-left:10px;}
-
-.sociallogin_github .loginBtn {display:inline-block;background: white;color:#3c1e1e; width: 200px; border-radius:5px;text-align:left;}
-.sociallogin_github a.loginBtn {text-decoration:none;}
-.sociallogin_github .loginBtn:hover {background: #d8d8d8;cursor:hand;}
-.sociallogin_github span.label {font-weight:bold;}
-.sociallogin_github span.icon {background: url('../img/btn_github.png') transparent 10px 50% no-repeat;display: inline-block;vertical-align: middle;width: 43px;height:40px;}
-.sociallogin_github span.buttonText {display:inline-block;vertical-align:middle;padding-left:10px;}
-
 .sociallogin_apple .loginBtn {display:inline-block;background: white;color:#3c1e1e; width: 200px; border-radius:5px;text-align:left;}
 .sociallogin_apple a.loginBtn {text-decoration:none;}
 .sociallogin_apple .loginBtn:hover {background: #d8d8d8;cursor:hand;}
 .sociallogin_apple span.label {font-weight:bold;}
 .sociallogin_apple span.icon {background: url('../img/btn_apple.png') transparent 10px 50% no-repeat;display: inline-block;vertical-align: middle;width: 43px;height:40px;}
 .sociallogin_apple span.buttonText {display:inline-block;vertical-align:middle;padding-left:10px;}
-
-.sociallogin_tiktok .loginBtn {display:inline-block;background: white;color:#3c1e1e; width: 200px; border-radius:5px;text-align:left;}
-.sociallogin_tiktok a.loginBtn {text-decoration:none;}
-.sociallogin_tiktok .loginBtn:hover {background: #d8d8d8;cursor:hand;}
-.sociallogin_tiktok span.label {font-weight:bold;}
-.sociallogin_tiktok span.icon {background: url('../img/tiktok.svg'); display: inline-block;vertical-align: middle;width: 43px;height:40px;}
-.sociallogin_tiktok span.buttonText {display:inline-block;vertical-align:middle;padding-left:10px;}
 
 /* OpenID Connect (제공자별 색상은 관리자 설정에 따라 별도의 CSS 파일로 적용됨) */
 .sns_icon.sns_icon_oidc {padding-left:0;}

@@ -1,6 +1,8 @@
 @include('_header')
 
 <div class="sl-admin">
+	@include('_apple_file_notice')
+
 	<form action="./" method="post">
 		<input type="hidden" name="module" value="sociallogin" />
 		<input type="hidden" name="act" value="procSocialloginAdminSetting" />

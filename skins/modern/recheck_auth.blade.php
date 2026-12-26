@@ -1,10 +1,32 @@
 @include('_header')
 
 <header class="sl-header">
-	<h1>SNS 인증</h1>
-	<p>본인 확인을 위해 연결된 SNS 계정으로 인증해 주세요.</p>
+	<h1>{{ $use_password_auth ? '본인 확인' : 'SNS 인증' }}</h1>
+	<p>{{ $use_password_auth ? $lang->about_register_auth_password : '본인 확인을 위해 연결된 SNS 계정으로 인증해 주세요.' }}</p>
 </header>
 @include('_message')
+
+@if ($use_password_auth)
+	<form action="./" method="post">
+		@csrf
+		<input type="hidden" name="module" value="sociallogin" />
+		<input type="hidden" name="act" value="procSocialloginMemberAuthPassword" />
+		<input type="hidden" name="mid" value="{{ $mid }}" />
+		<input type="hidden" name="error_return_url" value="{{ getRequestUriByServerEnviroment() }}" />
+		<div class="sl-field">
+			<label for="recheck_password" class="sl-label">{{ $lang->password }}</label>
+			<div class="sl-control">
+				<input type="password" name="password" id="recheck_password" autocomplete="current-password" required />
+			</div>
+		</div>
+		<div class="sl-actions">
+			<button type="submit" class="sl-btn sl-btn-primary">{{ $lang->cmd_confirm }}</button>
+		</div>
+	</form>
+	@if ($member_sns_list)
+		<p class="sl-muted">{{ $lang->about_register_auth_sns }}</p>
+	@endif
+@endif
 
 <ul class="sl-login-list">
 	@foreach ($member_sns_list ?: [] as $sns)

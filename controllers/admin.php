@@ -13,6 +13,11 @@ use Rhymix\Modules\Sociallogin\Models\Service;
 
 class Admin extends Base
 {
+	/**
+	 * 애플 키 파일을 저장하는 경로. 웹에서 접근할 수 없는 files/env 아래에 저장
+	 */
+	public const APPLE_FILE_DIR = \RX_BASEDIR . 'files/env/social_login/';
+
 	function init()
 	{
 		Context::set('config', self::getConfig());
@@ -24,6 +29,10 @@ class Admin extends Base
 		{
 			LogCleaner::run();
 		}
+
+		// 애플 키 파일에 웹으로 접근할 수 있는지 설정 화면에서 확인
+		Context::set('is_apple_file_checkable', self::_getAppleSecurityFileRelativePath() !== '');
+		Context::set('is_apple_file_movable', self::_isAppleSecurityFileMovable());
 
 		$this->setTemplatePath($this->module_path . 'views');
 		Context::loadFile([$this->module_path . 'views/js/sociallogin_admin.js', 'body']);
@@ -509,18 +518,124 @@ class Admin extends Base
 			throw new Exception('sociallogin.msg_apple_invalid_file');
 		}
 
-		$file_dir = RX_BASEDIR . 'files/social/apple/';
-		if (!FileHandler::isDir($file_dir))
-		{
-			FileHandler::makeDir($file_dir);
-		}
-
-		$file_name = $file_dir . \Rhymix\Framework\Security::getRandom() . '.p8';
+		$file_name = self::_getNewAppleSecurityFileName();
 		if (!move_uploaded_file($file['tmp_name'], $file_name))
 		{
 			throw new Exception('file.msg_file_upload_error');
 		}
+		chmod($file_name, 0600);
 		return $file_name;
+	}
+
+	/**
+	 * 새 애플 키 파일의 경로를 임의의 이름으로 생성하고, 폴더가 없으면 만듦
+	 */
+	protected static function _getNewAppleSecurityFileName(): string
+	{
+		FileHandler::makeDir(self::APPLE_FILE_DIR);
+		return self::APPLE_FILE_DIR . \Rhymix\Framework\Security::getRandom() . '.p8';
+	}
+
+	/**
+	 * 애플 키 파일이 사이트 폴더 안에 있어 웹에서 접근할 수 있는지 확인해야 하는 경우 상대 경로를 반환. 그렇지 않으면 빈 문자열
+	 */
+	protected static function _getAppleSecurityFileRelativePath(): string
+	{
+		$path = strval(self::_getAppleSecurityFile());
+		return str_starts_with($path, \RX_BASEDIR) ? substr($path, strlen(\RX_BASEDIR)) : '';
+	}
+
+	/**
+	 * 안전한 경로로 옮길 수 있는지 확인 (사이트 폴더 안이면서 files/env 밖)
+	 */
+	protected static function _isAppleSecurityFileMovable(): bool
+	{
+		$path = self::_getAppleSecurityFileRelativePath();
+		return $path !== '' && !str_starts_with($path, 'files/env/');
+	}
+
+	/**
+	 * 애플 키 파일에 웹으로 접근할 수 있는지 브라우저에서 확인하기 위한 임시 파일을 생성하거나, 확인을 마친 후 삭제
+	 *
+	 * 키가 전송되거나 주소가 노출되지 않도록 같은 폴더, 확장자, 권한의 다른 파일을 사용
+	 */
+	function procSocialloginAdminCheckAppleFile()
+	{
+		$path = self::_getAppleSecurityFileRelativePath();
+		if ($path === '')
+		{
+			throw new \Rhymix\Framework\Exceptions\TargetNotFound;
+		}
+
+		// 여러 창에서 동시에 확인해도 결과가 섞이지 않도록 매번 다른 이름을 사용
+		$prefix = dirname($path) . '/access-check-';
+		$token = strval(Context::get('finished_token'));
+		if ($token !== '')
+		{
+			if (!preg_match('/^[a-zA-Z0-9]{32}$/D', $token))
+			{
+				throw new \Rhymix\Framework\Exceptions\InvalidRequest;
+			}
+			FileHandler::removeFile(\RX_BASEDIR . $prefix . $token . '.p8');
+			return;
+		}
+
+		// 확인 도중 창을 닫아 남은 파일 정리
+		foreach (glob(\RX_BASEDIR . $prefix . '*.p8') ?: [] as $old_file)
+		{
+			if (filemtime($old_file) < time() - 60)
+			{
+				FileHandler::removeFile($old_file);
+			}
+		}
+
+		$token = \Rhymix\Framework\Security::getRandom(32);
+		$check_path = $prefix . $token . '.p8';
+		if (!\Rhymix\Framework\Storage::write(\RX_BASEDIR . $check_path, $token) || !chmod(\RX_BASEDIR . $check_path, fileperms(\RX_BASEDIR . $path) & 0777))
+		{
+			throw new Exception('sociallogin.apple_file_unknown');
+		}
+
+		$this->add('url', \RX_BASEURL . $check_path);
+		$this->add('token', $token);
+	}
+
+	/**
+	 * 예전 경로에 저장된 애플 키 파일을 안전한 경로로 이동. 관리자가 버튼을 누른 경우에만 실행
+	 */
+	function procSocialloginAdminMoveAppleFile()
+	{
+		if (!self::_isAppleSecurityFileMovable())
+		{
+			throw new Exception('sociallogin.msg_apple_file_not_exposed');
+		}
+
+		// 도중에 실패해도 기존 키를 계속 사용할 수 있도록, 복사하고 설정을 저장한 후 이전 파일을 삭제
+		$old_file = self::_getAppleSecurityFile();
+		$new_file = self::_getNewAppleSecurityFileName();
+		if (!\Rhymix\Framework\Storage::copy($old_file, $new_file) || !chmod($new_file, 0600))
+		{
+			FileHandler::removeFile($new_file);
+			throw new Exception('sociallogin.msg_apple_file_move_failed');
+		}
+
+		$config = self::getConfig();
+		$config->apple_file_path = $new_file;
+		$output = getController('module')->insertModuleConfig('sociallogin', $config);
+		if (!$output->toBool())
+		{
+			FileHandler::removeFile($new_file);
+			return $output;
+		}
+
+		FileHandler::removeFile($old_file);
+		if (FileHandler::exists($old_file))
+		{
+			throw new Exception('sociallogin.msg_apple_file_delete_failed');
+		}
+
+		$this->setMessage('sociallogin.msg_apple_file_moved');
+		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', 'dispSocialloginAdminSettingApi'));
 	}
 
 	/**

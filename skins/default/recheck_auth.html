@@ -6,9 +6,20 @@
 </div>
 <div class="signin">
 	<div class="login-header">
-		<h1><i class="icon-user"></i>SNS 인증</h1>
+		<h1><i class="icon-user"></i>{$use_password_auth ? '본인 확인' : 'SNS 인증'}</h1>
 	</div>
 	<div class="login-body">
+		<form action="./" method="post" cond="$use_password_auth">
+			<input type="hidden" name="module" value="sociallogin" />
+			<input type="hidden" name="act" value="procSocialloginMemberAuthPassword" />
+			<input type="hidden" name="mid" value="{$mid}" />
+			<p>{$lang->about_register_auth_password}</p>
+			<span class="input-append">
+				<input type="password" name="password" required autocomplete="current-password" placeholder="{$lang->password}" title="{$lang->password}" />
+				<input type="submit" value="{$lang->cmd_confirm}" class="btn btn-inverse" />
+			</span>
+		</form>
+		<p cond="$use_password_auth && $member_sns_list">{$lang->about_register_auth_sns}</p>
 		<ul class="sns_login">
 			<li loop="$member_sns_list=> $key, $val">
 				{@$oidc = \Rhymix\Modules\Sociallogin\Models\OidcProvider::getDisplay($val->service)}

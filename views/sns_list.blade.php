@@ -37,7 +37,7 @@
 						<td><a href="@url(['module' => 'admin', 'act' => 'dispSocialloginAdminSnsList', 'member_srl' => $val->member_srl])">{{ $val->nick_name }}</a></td>
 						<td><a href="@url(['module' => 'admin', 'act' => 'dispSocialloginAdminSnsList', 'service' => $val->service])">{{ \Rhymix\Modules\Sociallogin\Base::getServiceName($val->service) }}</a></td>
 						<td class="is-wide">
-							@if ($val->profile_url)
+							@if (preg_match('!^https?://!i', $val->profile_url ?? ''))
 								<a href="{{ $val->profile_url }}" rel="noopener noreferrer">{{ $val->name }}</a>
 							@else
 								{{ $val->name }}

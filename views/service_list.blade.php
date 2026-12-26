@@ -1,6 +1,8 @@
 @include('_header')
 
 <div class="sl-admin">
+	@include('_apple_file_notice')
+
 	<div class="sla-title">
 		<div>
 			<h2>{{ $lang->service_setting }}</h2>
