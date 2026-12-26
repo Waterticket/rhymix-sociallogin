@@ -130,6 +130,7 @@ class Admin extends Base
 		Context::set('skin_list', getModel('module')->getSkins($this->module_path));
 		Context::set('mskin_list', getModel('module')->getSkins($this->module_path, 'm.skins'));
 		Context::set('unneeded_data_count', self::_countUnneededData());
+		Context::set('use_email_confirm', \MemberModel::getMemberConfig()->enable_confirm === 'Y');
 
 		$this->setTemplateFile('setting');
 	}
@@ -666,10 +667,10 @@ class Admin extends Base
 			'default_signup',
 			'delete_member_forbid',
 			'sns_follower_count',
-			'mail_auth_valid_hour',
 			'sns_suspended_account',
 			'sns_keep_signed',
 			'use_for_phone_auth',
+			'verify_unverified_email',
 			'store_token',
 			'privacy_policy_url',
 		);
@@ -680,6 +681,9 @@ class Admin extends Base
 		{
 			throw new \Rhymix\Framework\Exception('msg_invalid_privacy_policy_url');
 		}
+
+		// 회원 모듈의 메일 인증이 꺼져 있으면 켤 수 없음
+		$args->verify_unverified_email = $args->verify_unverified_email === 'Y' && \MemberModel::getMemberConfig()->enable_confirm === 'Y' ? 'Y' : 'N';
 
 		$config = self::getConfig();
 

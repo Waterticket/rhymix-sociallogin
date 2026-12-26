@@ -358,7 +358,8 @@ class Oidc extends Base
 			return OidcProvider::isValidUrl($value) && strlen($value) <= 250;
 		});
 		$email = $claims['email'] ?? '';
-		if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 250 || ($this->provider->require_verified_email === 'Y' && !in_array($claims['email_verified'] ?? null, [true, 'true'], true)))
+		$email_verified = in_array($claims['email_verified'] ?? null, [true, 'true'], true);
+		if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 250 || ($this->provider->require_verified_email === 'Y' && !$email_verified))
 		{
 			$email = '';
 		}
@@ -366,6 +367,7 @@ class Oidc extends Base
 		SocialloginBase::setDriverAuthData($this->service, 'profile', [
 			'sns_id' => $claims['sub'],
 			'email_address' => $email,
+			'email_verified' => $email !== '' && $email_verified,
 			'user_name' => mb_substr(trim(preg_replace('/\pC+/u', '', strval($claims['name'] ?? $claims['nickname'] ?? $claims['preferred_username'] ?? '')) ?? ''), 0, 40) ?: mb_substr(SocialloginBase::getServiceName($this->service), 0, 35) . ' User',
 			'profile_image' => self::_isPublicUrl($urls['picture'] ?? '') ? $urls['picture'] : '',
 			'url' => $urls['website'] ?? $urls['profile'] ?? '',
@@ -373,6 +375,11 @@ class Oidc extends Base
 		]);
 
 		return new BaseObject();
+	}
+
+	public function isEmailVerified(): bool
+	{
+		return SocialloginBase::getDriverAuthData($this->service)->profile['email_verified'] ?? false;
 	}
 
 	/**

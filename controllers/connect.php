@@ -14,6 +14,7 @@ use Rhymix\Modules\Sociallogin\Base;
 use Rhymix\Modules\Sociallogin\Models\Agreement as AgreementModel;
 use Rhymix\Modules\Sociallogin\Models\Config as ConfigModel;
 use Rhymix\Modules\Sociallogin\Models\Service as ServiceModel;
+use Rhymix\Modules\Sociallogin\Models\Token as TokenModel;
 use Rhymix\Modules\Sociallogin\Models\User as UserModel;
 
 class Connect extends Base
@@ -365,8 +366,15 @@ class Connect extends Base
 				$boolRequired = true;
 			}
 
-			// SNS에서 이메일 주소를 제공하지 않으면 직접 입력받음
-			if (!$email)
+			// SNS에서 이메일 주소를 제공하지 않으면 직접 입력받고, 인증되지 않은 주소를 검증하도록 설정했으면 인증코드로 확인
+			$email_trusted = $oDriver->isEmailVerified() || !ConfigModel::isEmailVerificationEnabled();
+			if (!$email || !$email_trusted)
+			{
+				$boolRequired = true;
+			}
+
+			// 가입 캡차를 사용하면 가입 화면에서 확인
+			if (\SpamfilterModel::isCaptchaEnabled('signup'))
 			{
 				$boolRequired = true;
 			}
@@ -385,6 +393,7 @@ class Connect extends Base
 			if($email)
 			{
 				$_SESSION['tmp_sociallogin_input_add_info']['email_address'] = $email;
+				$_SESSION['tmp_sociallogin_input_add_info']['email_trusted'] = $email_trusted;
 			}
 			// 프로필 이미지를 위한 임시 파일 생성
 			if ($oDriver->getProfileImage())
@@ -595,6 +604,12 @@ class Connect extends Base
 		if (self::getConfig()->store_token !== 'Y')
 		{
 			unset($args->access_token, $args->refresh_token);
+		}
+		else
+		{
+			// 새로 발급되지 않은 토큰(null)은 기존에 저장된 값을 유지하도록 그대로 둠
+			$args->access_token = isset($args->access_token) ? TokenModel::encrypt($args->access_token) : null;
+			$args->refresh_token = isset($args->refresh_token) ? TokenModel::encrypt($args->refresh_token) : null;
 		}
 
 		return $args;
@@ -865,9 +880,9 @@ class Connect extends Base
 		else if ($db)
 		{
 			$args = new \stdClass;
-			$args->access_token = $tokenData['access'];
+			$args->access_token = TokenModel::encrypt($tokenData['access']);
 			// 새로고침 토큰이 새로 발급되지 않았다면 기존 토큰 유지
-			$args->refresh_token = ($tokenData['refresh'] ?? '') ?: $sns_info->refresh_token;
+			$args->refresh_token = TokenModel::encrypt(($tokenData['refresh'] ?? '') ?: $sns_info->refresh_token);
 			$args->service = $oDriver->getService();
 			$args->member_srl = $sns_info->member_srl;
 

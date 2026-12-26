@@ -57,7 +57,8 @@
 					@include('_switch_field', ['name' => 'default_login', 'title' => $lang->sns_default_login, 'description' => $lang->about_sns_default_login, 'value' => $config->default_login ?? ''])
 					@include('_switch_field', ['name' => 'default_signup', 'title' => $lang->cmd_signup, 'description' => $lang->about_sns_default_signup, 'value' => $config->default_signup ?? ''])
 					@include('_switch_field', ['name' => 'delete_member_forbid', 'title' => $lang->delete_member_forbid, 'description' => $lang->about_delete_member_forbid, 'value' => $config->delete_member_forbid ?? ''])
-					@foreach (['sns_follower_count', 'mail_auth_valid_hour'] as $name)
+					@include('_switch_field', ['name' => 'verify_unverified_email', 'title' => $lang->verify_unverified_email, 'description' => $lang->about_verify_unverified_email . ($use_email_confirm ? '' : '<br /><strong>' . $lang->msg_email_confirm_disabled . '</strong>'), 'value' => $use_email_confirm ? $config->verify_unverified_email : 'N', 'disabled' => !$use_email_confirm])
+					@foreach (['sns_follower_count'] as $name)
 						<div class="sla-row">
 							<div class="sla-row-text">
 								<label for="{{ $name }}">{{ $lang->{$name} }}</label>

@@ -211,6 +211,14 @@ class Kakao extends Base
 		return $extend;
 	}
 
+	/**
+	 * 인증된 이메일만 프로필에 저장하므로 이메일이 있으면 인증된 것으로 판단
+	 */
+	public function isEmailVerified(): bool
+	{
+		return !empty(\Rhymix\Modules\Sociallogin\Base::getDriverAuthData('kakao')->profile['email_address']);
+	}
+
 	function getProfileImage()
 	{
 		// 최대한 큰 사이즈의 프로필 이미지를 반환하기 위하여

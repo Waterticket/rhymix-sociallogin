@@ -43,11 +43,6 @@ class Base extends \ModuleObject
 				$config->sns_follower_count = 0;
 			}
 
-			if (empty($config->mail_auth_valid_hour))
-			{
-				$config->mail_auth_valid_hour = 0;
-			}
-
 			if (empty($config->sns_services))
 			{
 				$config->sns_services = [];
@@ -64,6 +59,7 @@ class Base extends \ModuleObject
 			// 토큰은 관리자가 선택한 경우에만 보관
 			$config->store_token = ($config->store_token ?? '') === 'Y' ? 'Y' : 'N';
 			$config->privacy_policy_url = $config->privacy_policy_url ?? '';
+			$config->verify_unverified_email = ($config->verify_unverified_email ?? '') === 'Y' ? 'Y' : 'N';
 
 			self::$config = $config;
 		}
@@ -239,7 +235,7 @@ class Base extends \ModuleObject
 				}
 				else
 				{
-					$args->content = sprintf(lang('sns_connect_auto_delete_member'), $info->member_srl, $info->nick_name, $info->service_id);
+					$args->content = sprintf(lang('sns_connect_auto_delete_member'), $info->member_srl, $info->service_id);
 				}
 
 				break;

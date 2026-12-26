@@ -102,6 +102,7 @@ class Google extends Base
 		if (!empty($profile['email']))
 		{
 			$profileValue['email_address'] = $profile['email'];
+			$profileValue['email_verified'] = in_array($profile['email_verified'] ?? null, [true, 'true'], true);
 		}
 
 		// ID, 이름, 프로필 이미지 (이름과 이미지는 제공되지 않을 수 있음)
@@ -155,6 +156,11 @@ class Google extends Base
 		$returnTokenData['access'] = $token['access_token'] ?? '';
 
 		return $returnTokenData;
+	}
+
+	public function isEmailVerified(): bool
+	{
+		return \Rhymix\Modules\Sociallogin\Base::getDriverAuthData('google')->profile['email_verified'] ?? false;
 	}
 
 	function getProfileImage()

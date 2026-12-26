@@ -94,6 +94,25 @@ class User extends Base
 	}
 
 	/**
+	 * 현재 진행 중인 SNS 가입에서 추가 인증 없이 사용할 수 있는 SNS 이메일 주소이거나 인증코드로 확인한 주소인지 확인
+	 */
+	public static function isTrustedSignupEmail(string $email): bool
+	{
+		$signup_info = $_SESSION['tmp_sociallogin_input_add_info'] ?? null;
+		if (!$signup_info || $email === '')
+		{
+			return false;
+		}
+		if (!empty($signup_info['email_trusted']) && $email === $signup_info['email_address'])
+		{
+			return true;
+		}
+
+		$auth = $_SESSION['sociallogin_email_code'] ?? null;
+		return !empty($auth['verified']) && $email === $auth['email'];
+	}
+
+	/**
 	 * 이미 입력되어 있어 추가 입력을 받지 않을 회원 정보 (항목 이름 => 기존 값)
 	 */
 	public static function getFilledFields(int $member_srl): array

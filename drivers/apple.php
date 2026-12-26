@@ -238,6 +238,14 @@ class Apple extends Base
 		return 'sociallogin:apple_response:' . $key;
 	}
 
+	/**
+	 * 라이브러리가 인증된 이메일만 반환하므로 이메일이 있으면 인증된 것으로 판단
+	 */
+	public function isEmailVerified(): bool
+	{
+		return !empty(\Rhymix\Modules\Sociallogin\Base::getDriverAuthData('apple')->profile['email_address']);
+	}
+
 	function getProfileImage()
 	{
 		return \Rhymix\Modules\Sociallogin\Base::getDriverAuthData('apple')->profile['profile_image'];

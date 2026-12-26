@@ -219,6 +219,14 @@ class Naver extends Base
 		return $extend;
 	}
 
+	/**
+	 * 네이버는 이메일 인증 여부를 제공하지 않지만, 네이버 계정의 이메일은 인증된 것으로 신뢰
+	 */
+	public function isEmailVerified(): bool
+	{
+		return true;
+	}
+
 	function getProfileImage()
 	{
 		// 최대한 큰 사이즈의 프로필 이미지를 반환하기 위하여

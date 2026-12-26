@@ -135,30 +135,6 @@ class User extends Base
 			throw new Exception(sprintf(lang('sociallogin.msg_api_key_not_configured'), escape(self::getServiceName($service))));
 		}
 
-		// 인증 메일 유효 시간
-		if (self::getConfig()->mail_auth_valid_hour)
-		{
-			$args = new \stdClass;
-			$args->list_count = 5;
-			$args->regdate_less = date('YmdHis', strtotime(sprintf('-%s hour', self::getConfig()->mail_auth_valid_hour)));
-			$output = executeQueryArray('sociallogin.getAuthMailLess', $args);
-
-			if ($output->toBool())
-			{
-				$oMemberController = MemberController::getInstance();
-
-				foreach ($output->data as $key => $val)
-				{
-					if (!$val->member_srl)
-					{
-						continue;
-					}
-
-					$oMemberController->deleteMember($val->member_srl);
-				}
-			}
-		}
-
 		$_SESSION['sociallogin_auth']['service'] = $service;
 		$_SESSION['sociallogin_auth']['type'] = $type;
 		$_SESSION['sociallogin_auth']['mid'] = Context::get('mid');
@@ -490,10 +466,11 @@ class User extends Base
 			throw new InvalidRequest;
 		}
 
+		// 인증되지 않은 주소를 검증하도록 설정했으면 SNS가 인증을 보증하지 않는 이메일은 가입 화면에서 인증코드로 확인
 		$access_data = $_SESSION['sociallogin_access_data'];
 		return array_filter([
 			'user_name' => $access_data->name,
-			'email_address' => $access_data->email,
+			'email_address' => !empty($_SESSION['tmp_sociallogin_input_add_info']['email_trusted']) ? $access_data->email : '',
 			'homepage' => $access_data->homepage,
 			'blog' => $access_data->blog,
 			'birthday' => $access_data->birthday,
@@ -574,9 +551,16 @@ class User extends Base
 
 		// 이메일 주소를 직접 입력하고 이메일 인증이 필요한 경우 인증코드 입력란을 표시
 		Context::set('verified_email', $this->_getVerifiedEmail());
+		Context::set('sns_email', strval($sociallogin_access_data->email));
 		if ($identifierForm->show && $oMemberView->member_config->enable_confirm === 'Y')
 		{
 			Context::loadFile([$this->module_path . 'views/js/email_code.js', 'body']);
+		}
+
+		// 회원 모듈의 가입 캡차는 이 액션에 적용되지 않으므로 직접 표시
+		if (\SpamfilterModel::isCaptchaEnabled('signup'))
+		{
+			Context::set('captcha', \SpamfilterModel::getCaptcha('signup'));
 		}
 
 		// Set a template file
@@ -653,7 +637,7 @@ class User extends Base
 	}
 
 	/**
-	 * SNS에서 이메일 주소를 받지 못한 가입이고, 회원 모듈에서 이메일 인증을 사용하는지 확인
+	 * SNS에서 인증된 이메일 주소를 받지 못한 가입이고, 회원 모듈에서 이메일 인증을 사용하는지 확인
 	 */
 	protected function _checkEmailCodeAllowed(): void
 	{
@@ -681,6 +665,11 @@ class User extends Base
 		if (!isset($social_values['email_address']) && MemberModel::getMemberConfig()->enable_confirm === 'Y' && ($email === '' || $email !== $this->_getVerifiedEmail()))
 		{
 			throw new Exception('msg_email_code_required');
+		}
+
+		if (\SpamfilterModel::isCaptchaEnabled('signup'))
+		{
+			\SpamfilterModel::checkCaptchaResponse();
 		}
 
 		Context::setRequestMethod('POST');

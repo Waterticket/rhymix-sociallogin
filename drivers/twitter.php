@@ -195,6 +195,14 @@ class Twitter extends Base
 		$this->requestAPI('oauth2/revoke', ['token' => $access_token, 'token_type_hint' => 'access_token']);
 	}
 
+	/**
+	 * X는 인증된 이메일(confirmed_email)만 제공하므로 이메일이 있으면 인증된 것으로 판단
+	 */
+	public function isEmailVerified(): bool
+	{
+		return !empty(\Rhymix\Modules\Sociallogin\Base::getDriverAuthData('twitter')->profile['email_address']);
+	}
+
 	function getProfileImage()
 	{
 		// 최대한 큰 사이즈의 프로필 이미지를 반환하기 위하여

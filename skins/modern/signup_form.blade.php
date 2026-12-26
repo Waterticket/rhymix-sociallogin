@@ -17,7 +17,7 @@
 		<div class="sl-field">
 			<label for="{{ $identifierForm->name }}" class="sl-label"><em>*</em> {{ $identifierForm->title }}</label>
 			<div class="sl-control">
-				<input type="{{ $identifierForm->name === 'email_address' ? 'email' : 'text' }}" name="{{ $identifierForm->name }}" id="{{ $identifierForm->name }}" value="{{ $verified_email }}" @readonly($verified_email) required />
+				<input type="{{ $identifierForm->name === 'email_address' ? 'email' : 'text' }}" name="{{ $identifierForm->name }}" id="{{ $identifierForm->name }}" value="{{ $verified_email ?: $sns_email }}" @readonly($verified_email) required />
 				@if ($email_confirmation_required === 'Y' && !$verified_email)
 					<div class="help-block" data-email-code>
 						<button type="button" class="sl-btn sl-btn-small" data-email-code-send>{{ $lang->cmd_send_email_code }}</button>

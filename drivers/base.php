@@ -159,11 +159,16 @@ abstract class Base
 	{
 		// 관리자가 다른 회원을 삭제할 때 관리자 자신의 토큰이 파기되지 않도록 계정이 일치하는지 확인
 		$auth_data = \Rhymix\Modules\Sociallogin\Base::getDriverAuthData($this->service);
+		$sns_info = clone $sns_info;
 		if (!empty($auth_data->token['access']) && strval($auth_data->profile['sns_id'] ?? '') === strval($sns_info->service_id))
 		{
-			$sns_info = clone $sns_info;
 			$sns_info->access_token = $auth_data->token['access'];
 			$sns_info->refresh_token = $auth_data->token['refresh'];
+		}
+		else
+		{
+			$sns_info->access_token = \Rhymix\Modules\Sociallogin\Models\Token::decrypt(strval($sns_info->access_token));
+			$sns_info->refresh_token = \Rhymix\Modules\Sociallogin\Models\Token::decrypt(strval($sns_info->refresh_token));
 		}
 		if (!$sns_info->access_token && !$sns_info->refresh_token)
 		{
@@ -182,6 +187,14 @@ abstract class Base
 	}
 
 	public function getProfileImage()
+	{
+		return false;
+	}
+
+	/**
+	 * SNS가 이메일 주소의 인증을 보증하는지 여부. 인증 여부를 확인할 수 있는 서비스만 재정의
+	 */
+	public function isEmailVerified(): bool
 	{
 		return false;
 	}

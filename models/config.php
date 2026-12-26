@@ -29,6 +29,14 @@ class Config extends Base
 		}
 	}
 	
+	/**
+	 * SNS가 인증을 보증하지 않는 이메일 주소를 인증코드로 확인하는지 검사. 회원 모듈의 메일 인증이 꺼져 있으면 사용할 수 없음
+	 */
+	public static function isEmailVerificationEnabled(): bool
+	{
+		return self::getConfig()->verify_unverified_email === 'Y' && \MemberModel::getMemberConfig()->enable_confirm === 'Y';
+	}
+
 	public static function getUseSNSList($type = 'login')
 	{
 		$config = self::getConfig();

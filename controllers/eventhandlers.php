@@ -94,8 +94,15 @@ class EventHandlers extends Base
 	 **/
 	public function triggerBeforeInsertMember(&$config)
 	{
-		// SNS 로그인시에는 메일인증을 사용안함
-		if (Context::get('act') == 'procSocialloginCallback' || $_SESSION['tmp_sociallogin_input_add_info'])
+		// 추가 정보를 입력하는 동안 같은 SNS가 다른 회원에게 연결되었으면 중단
+		$access_data = $_SESSION['sociallogin_access_data'] ?? null;
+		if ($access_data && !empty($_SESSION['tmp_sociallogin_input_add_info']) && UserModel::getMemberSnsById($access_data->service_id, $access_data->service))
+		{
+			return new \BaseObject(-1, lang('sociallogin.msg_already_registed_sns'));
+		}
+
+		// SNS에서 받은 이메일 주소 또는 인증코드로 확인한 주소로 가입할 때만 메일 인증을 생략
+		if (UserModel::isTrustedSignupEmail(strval(Context::get('email_address'))))
 		{
 			$config->enable_confirm = 'N';
 		}
