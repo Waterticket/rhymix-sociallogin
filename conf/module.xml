@@ -55,6 +55,7 @@
 		<action name="procSocialloginAdminCheckService" class="Controllers\Admin" />
 		<action name="procSocialloginAdminStartTest" class="Controllers\Admin" />
 		<action name="procSocialloginAdminToggleService" class="Controllers\Admin" />
+		<action name="procSocialloginAdminSaveServiceUsage" class="Controllers\Admin" />
 		<action name="procSocialloginAdminDeleteService" class="Controllers\Admin" />
 		<action name="procSocialloginAdminCheckAppleFile" class="Controllers\Admin" />
 		<action name="procSocialloginAdminMoveAppleFile" class="Controllers\Admin" />

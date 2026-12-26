@@ -13,12 +13,12 @@
 		@endif
 	</div>
 
-	<p class="sla-alert is-error" role="alert" id="service_error" data-failed="{{ $lang->msg_service_request_failed }}" hidden></p>
-
 	@if ($service_list)
 		<ul class="sla-services">
 			@foreach ($service_list as $key => $item)
 				<li class="sla-card sla-service">
+					{{-- 끈 스위치는 전송되지 않으므로, 화면에 표시된 서비스를 함께 전송 --}}
+					<input type="hidden" name="listed_services[]" value="{{ $key }}" form="service_usage" />
 					@include('_icon', ['service' => $key])
 					<div class="sla-service-text">
 						<strong>{{ $item->title }}</strong>
@@ -35,7 +35,7 @@
 					<label class="sla-service-toggle">
 						<span data-state data-on="{{ $lang->service_enabled }}" data-off="{{ $lang->service_disabled }}">{{ $item->is_enabled ? $lang->service_enabled : $lang->service_disabled }}</span>
 						<span class="sla-switch">
-							<input type="checkbox" role="switch" data-toggle-service="{{ $key }}" aria-label="{{ sprintf($lang->service_toggle, $item->title) }}" autocomplete="off" @checked($item->is_enabled) />
+							<input type="checkbox" role="switch" name="services[{{ $key }}]" value="Y" form="service_usage" aria-label="{{ sprintf($lang->service_toggle, $item->title) }}" autocomplete="off" @checked($item->is_enabled) />
 							<i aria-hidden="true"></i>
 						</span>
 					</label>
@@ -54,6 +54,17 @@
 				</li>
 			@endforeach
 		</ul>
+
+		{{-- 목록 안에 삭제 폼이 있어 폼을 중첩할 수 없으므로, 스위치는 form 속성으로 연결 --}}
+		<form action="./" method="post" id="service_usage" data-unsaved="N">
+			<input type="hidden" name="module" value="sociallogin" />
+			<input type="hidden" name="act" value="procSocialloginAdminSaveServiceUsage" />
+			<p class="sla-alert is-error" role="alert" id="service_error" data-failed="{{ $lang->msg_service_request_failed }}" hidden></p>
+			<div class="sla-actions is-sticky">
+				@include('_unsaved_notice')
+				<span><button type="submit" class="sla-btn is-primary">{{ $lang->cmd_save }}</button></span>
+			</div>
+		</form>
 	@else
 		<div class="sla-card sla-empty">
 			<h3>{{ $lang->no_services }}</h3>

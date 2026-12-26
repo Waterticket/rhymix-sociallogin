@@ -32,28 +32,14 @@ document.addEventListener('DOMContentLoaded', function() {
 		});
 	});
 
-	/* 서비스 켜고 끄기 */
-	root.querySelectorAll('[data-toggle-service]').forEach(function(input) {
-		const error = document.getElementById('service_error');
-		const state = input.closest('label').querySelector('[data-state]');
+	/* 저장되지 않은 수정 사항 안내 */
+	root.querySelectorAll('form[data-unsaved]').forEach(initUnsavedNotice);
 
-		input.addEventListener('change', function() {
-			input.disabled = true;
-			error.hidden = true;
-			Rhymix.ajax('sociallogin.procSocialloginAdminToggleService', {
-				service: input.dataset.toggleService,
-				enabled: input.checked ? 'Y' : 'N'
-			}, function() {
-				input.disabled = false;
-				state.textContent = input.checked ? state.dataset.on : state.dataset.off;
-			}, function(data) {
-				input.disabled = false;
-				input.checked = !input.checked;
-				error.textContent = getErrorMessage(data, error);
-				error.hidden = false;
-			});
-		});
-	});
+	/* 서비스 사용 여부 저장. 실패해도 바꾼 스위치가 그대로 남도록 AJAX로 전송 */
+	const serviceUsage = document.getElementById('service_usage');
+	if (serviceUsage) {
+		initServiceUsage(serviceUsage);
+	}
 
 	/* 주소 복사 */
 	root.querySelectorAll('[data-copy]').forEach(function(button) {
@@ -103,6 +89,79 @@ document.addEventListener('DOMContentLoaded', function() {
 
 	function getErrorMessage(data, element) {
 		return data && data.error && data.message ? data.message : element.dataset.failed;
+	}
+
+	function initUnsavedNotice(form) {
+		const notice = form.querySelector('[data-unsaved-notice]');
+		let submitting = false;
+
+		// 처음 표시된 값과 비교하므로, 바꿨다가 원래 값으로 되돌리면 안내를 숨김
+		function isChanged(field) {
+			if (field.type === 'checkbox' || field.type === 'radio') {
+				return field.checked !== field.defaultChecked;
+			}
+			if (field.tagName === 'SELECT') {
+				const saved = Array.from(field.options).findIndex(function(option) {
+					return option.defaultSelected;
+				});
+				return field.options.length > 0 && field.selectedIndex !== Math.max(saved, 0);
+			}
+			return field.tagName === 'INPUT' && field.type !== 'hidden' && field.value !== field.defaultValue;
+		}
+		function isUnsaved() {
+			return form.dataset.unsaved === 'Y' || Array.from(form.elements).some(isChanged);
+		}
+		function update() {
+			notice.hidden = !isUnsaved();
+		}
+
+		// 서비스 목록의 스위치는 폼 바깥에 있으므로 root에서 확인
+		root.addEventListener('input', update);
+		root.addEventListener('change', update);
+		form.addEventListener('submit', function() {
+			submitting = true;
+		});
+		form.addEventListener('unsaved:failed', function() {
+			submitting = false;
+		});
+		// 뒤로 가기로 돌아오면 브라우저가 이전 입력값을 복원함
+		window.addEventListener('pageshow', function() {
+			submitting = false;
+			update();
+		});
+		window.addEventListener('beforeunload', function(event) {
+			if (!submitting && isUnsaved()) {
+				event.preventDefault();
+				event.returnValue = '';
+			}
+		});
+		update();
+	}
+
+	function initServiceUsage(form) {
+		const save = form.querySelector('[type="submit"]');
+		const error = document.getElementById('service_error');
+
+		root.querySelectorAll('.sla-service-toggle input').forEach(function(input) {
+			const state = input.closest('label').querySelector('[data-state]');
+			input.addEventListener('change', function() {
+				state.textContent = input.checked ? state.dataset.on : state.dataset.off;
+			});
+		});
+
+		form.addEventListener('submit', function(event) {
+			event.preventDefault();
+			save.disabled = true;
+			error.hidden = true;
+			Rhymix.ajax(null, new FormData(form), function(data) {
+				window.location.href = data.redirect_url.replace(/&amp;/g, '&');
+			}, function(data) {
+				save.disabled = false;
+				form.dispatchEvent(new Event('unsaved:failed'));
+				error.textContent = getErrorMessage(data, error);
+				error.hidden = false;
+			});
+		});
 	}
 
 	/* 애플 키 파일과 같은 폴더에 만든 임시 파일에 실제로 접근해 보고, 차단된 경우가 아니면 경고를 표시 */

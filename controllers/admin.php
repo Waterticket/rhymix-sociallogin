@@ -361,7 +361,49 @@ class Admin extends Base
 	}
 
 	/**
-	 * 서비스 사용 여부 변경
+	 * 서비스 목록에서 변경한 사용 여부를 한꺼번에 저장
+	 */
+	function procSocialloginAdminSaveServiceUsage()
+	{
+		$listed = Context::get('listed_services');
+		$enabled = Context::get('services') ?: [];
+		if (!is_array($listed) || !is_array($enabled))
+		{
+			throw new \Rhymix\Framework\Exceptions\InvalidRequest;
+		}
+
+		$config = self::getConfig();
+		foreach ($listed as $service)
+		{
+			// 화면을 연 뒤 다른 창에서 삭제한 서비스가 있으면 저장하지 않음
+			$service = strval($service);
+			if (!self::isSupportedService($service) || !Service::isRegistered($service))
+			{
+				throw new \Rhymix\Framework\Exceptions\TargetNotFound;
+			}
+
+			$is_enabled = ($enabled[$service] ?? '') === 'Y';
+			// 예전부터 키 없이 켜져 있던 서비스 때문에 다른 서비스를 저장하지 못하는 일이 없도록, 새로 켤 때만 확인
+			if ($is_enabled && !in_array($service, $config->sns_services, true) && !self::getDriver($service)->isConfigured())
+			{
+				throw new Exception(self::getServiceName($service) . ': ' . lang('sociallogin.msg_service_not_configured'));
+			}
+			Service::setEnabled($config, $service, $is_enabled);
+		}
+
+		$output = getController('module')->insertModuleConfig('sociallogin', $config);
+		if (!$output->toBool())
+		{
+			return $output;
+		}
+
+		// AJAX로 저장해도 새로고침한 목록에 결과를 표시
+		Context::setValidatorMessage('', lang('success_updated'), 'info');
+		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', 'dispSocialloginAdminSettingApi'));
+	}
+
+	/**
+	 * 서비스 사용 여부 변경 (연결 테스트 화면에서 서비스를 켤 때 사용)
 	 */
 	function procSocialloginAdminToggleService()
 	{

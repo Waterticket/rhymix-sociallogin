@@ -1019,6 +1019,20 @@
 		}
 	}
 
+	.sla-unsaved {
+		color: var(--sla-warning);
+		font-size: 13px;
+	}
+
+	// 저장 막대만 담은 폼이라 안쪽 요소는 고정되지 않으므로 폼 자체를 화면 아래에 고정
+	#service_usage {
+		position: sticky;
+		bottom: 0;
+		z-index: 2;
+		margin-top: 16px;
+		background: #fff;
+	}
+
 	// 목록
 	.sla-toolbar {
 		display: flex;
