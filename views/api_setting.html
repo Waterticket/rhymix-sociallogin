@@ -109,43 +109,46 @@
 			</div>
 		</div>
 		<div class="x_control-group">
-			<label class="x_control-label">Callback URL</label>
+			<label class="x_control-label">Callback URI</label>
 			<div class="x_controls">
 				{getNotEncodedFullUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback','service','twitter')}
+			</div>
+		</div>
+		<div class="x_control-group">
+			<label class="x_control-label">Website URL</label>
+			<div class="x_controls">
+				{rtrim(getNotEncodedFullUrl(), '/')}
 			</div>
 		</div>
 		<p class="x_help-block"><span class="x_label x_label-important">{lang('admin.msg_warning')}</span> {$lang->msg_twitter_suspended_api_paid}</p>
 	</section>
 	<section class="section">
-		<h1>Apple API / {$lang->php_version_seven_decimal_four}</h1>
+		<h1>Apple API</h1>
 
 		<div class="x_control-group">
 			<label class="x_control-label" for="apple_client_id">Client ID</label>
 			<div class="x_controls">
-				<input type="text" name="apple_client_id" id="apple_client_id" value="{$config->apple_client_id}" disabled="disabled"|cond="!$sns_twitter_apple_cond" />
+				<input type="text" name="apple_client_id" id="apple_client_id" value="{$config->apple_client_id}" />
 			</div>
 		</div>
 		<div class="x_control-group">
 			<label class="x_control-label" for="apple_team_id">Team ID</label>
 			<div class="x_controls">
-				<input type="text" name="apple_team_id" id="apple_team_id" value="{$config->apple_team_id}" disabled="disabled"|cond="!$sns_twitter_apple_cond" />
+				<input type="text" name="apple_team_id" id="apple_team_id" value="{$config->apple_team_id}" />
 			</div>
 		</div>
 		<div class="x_control-group">
 			<label class="x_control-label" for="apple_file_key">File key</label>
 			<div class="x_controls">
-				<input type="text" name="apple_file_key" id="apple_file_key" value="{$config->apple_file_key}" disabled="disabled"|cond="!$sns_twitter_apple_cond" />
-				<!--@if(!$sns_twitter_apple_cond)-->
-				<p class="x_help-block"><span class="x_label x_label-important">{$lang->ncenterlite_warning}</span> {$lang->msg_cannot_use_twitter_apple}</p>
-				<!--@end-->
+				<input type="text" name="apple_file_key" id="apple_file_key" value="{$config->apple_file_key}" />
 			</div>
 		</div>
 		<div class="x_control-group">
 			<label class="x_control-label" for="apple_file">File Upload</label>
 			<div class="x_controls">
-				<input type="file" name="apple_file" id="apple_file" value="" title="{$lang->uploaded_file}" disabled="disabled"|cond="!$sns_twitter_apple_cond" />
+				<input type="file" name="apple_file" id="apple_file" value="" title="{$lang->uploaded_file}" />
 				<!--@if($config->apple_file_path)-->
-				<p>현재 업로드된 파일 : {$config->apple_file_path}</p> <input type="checkbox" name="delete_apple_file" value="Y" disabled="disabled"|cond="!$sns_twitter_apple_cond" /> 삭제
+				<p>현재 업로드된 파일 : {$config->apple_file_path}</p> <input type="checkbox" name="delete_apple_file" value="Y" /> 삭제
 				<!--@else-->
 				<p>파일이 업로드 되지 않았습니다.</p>
 				<!--@end-->

@@ -88,11 +88,9 @@ $lang->msg_use_for_phone_auth = '전화번호 인증이 필요합니다. 전화�
 $lang->require_add_info = '필수 추가정보';
 $lang->about_kakao_client_id = '<a href="https://developers.kakao.com" target="_blank">Kakao Developers</a>에서 발급받은 REST API 키를 입력해주세요.';
 $lang->about_kakao_client_secret = '<a href="https://developers.kakao.com" target="_blank">Kakao Developers</a>의 [앱] > [플랫폼 키] > REST API 키 수정 화면에 있는 클라이언트 시크릿을 입력해주세요. 카카오에서 클라이언트 시크릿을 활성화했다면 반드시 입력해야 하며, 사용하지 않으면 비워두세요.';
-$lang->msg_cannot_use_twitter_apple = 'PHP 버전이 낮아 애플 로그인에 필요한 라이브러리를 사용할 수 없습니다. 애플 로그인은 PHP8.1 이상 지원합니다.';
 $lang->msg_invalid_sns_account = 'SNS로 로그인한 계정이 기존의 SNS 계정과 일치하지 않습니다.';
 $lang->msg_leave_auth_required = '가입한 SNS 계정으로 인증한 후 탈퇴할 수 있습니다. 인증이 만료되었다면 다시 인증해주세요.';
 $lang->msg_delete_member_forbidden = 'SNS 로그인 회원은 탈퇴할 수 없습니다. 관리자에게 문의해주세요.';
-$lang->php_version_seven_decimal_four = 'PHP8.1 이상';
 $lang->sns_connect_clear = 'SNS 연결 해제 (SNS : %s)';
 $lang->sns_connect_auth_request = 'SNS 인증 요청 (SNS : %s)';
 $lang->sns_connect_register_success = '등록 성공';
