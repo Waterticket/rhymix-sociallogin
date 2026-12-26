@@ -15,6 +15,14 @@
 			<route route="social/signup" />
 		</action>
 
+		<action name="dispSocialloginMemberAgreement" class="Controllers\User" standalone="true">
+			<route route="social/agreement" />
+		</action>
+
+		<action name="dispSocialloginMemberAddInfo" class="Controllers\User" standalone="true">
+			<route route="social/add_info" />
+		</action>
+
 		<action name="dispSocialloginMemberAuthRecheck" class="Controllers\User" standalone="true">
 			<route route="social/recheck" />
 		</action>
@@ -28,6 +36,8 @@
 		</action>
 
 		<action name="procSocialloginMemberSignup" class="Controllers\User" standalone="true" />
+		<action name="procSocialloginMemberAgreement" class="Controllers\User" standalone="true" />
+		<action name="procSocialloginMemberAddInfo" class="Controllers\User" standalone="true" />
 		<action name="procSocialloginMemberModifyPassword" class="Controllers\User" standalone="true" />
 		<action name="procSocialloginMemberLeave" class="Controllers\User" standalone="true" />
 

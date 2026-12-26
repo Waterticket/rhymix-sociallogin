@@ -1,0 +1,15 @@
+<query id="getMemberAgreed" action="select">
+	<tables>
+		<table name="member_agreed" />
+	</tables>
+	<columns>
+		<column name="agreement_sequence" />
+		<column name="agreed" />
+	</columns>
+	<conditions>
+		<condition operation="equal" column="member_srl" var="member_srl" filter="number" notnull="notnull" />
+	</conditions>
+	<navigation>
+		<index var="sort_index" default="id" order="asc" />
+	</navigation>
+</query>

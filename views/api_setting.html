@@ -22,6 +22,12 @@
 			</div>
 		</div>
 		<div class="x_control-group">
+			<label class="x_control-label">Authorized JavaScript Origins</label>
+			<div class="x_controls">
+				{rtrim(getNotEncodedFullUrl(), '/')}
+			</div>
+		</div>
+		<div class="x_control-group">
 			<label class="x_control-label">Redirect URL</label>
 			<div class="x_controls">
 				{getNotEncodedFullUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback','service','google')}
@@ -44,6 +50,12 @@
 				<input type="text" name="naver_client_secret" id="naver_client_secret" value="{$config->naver_client_secret}" />
 				<a href="#naver_client_secret_help" class="x_icon-question-sign" data-toggle>{$lang->help}</a>
 				<p id="naver_client_secret_help" class="x_help-block" hidden>{$lang->about_naver_client_secret}</p>
+			</div>
+		</div>
+		<div class="x_control-group">
+			<label class="x_control-label">Service URL</label>
+			<div class="x_controls">
+				{getNotEncodedFullUrl()}
 			</div>
 		</div>
 		<div class="x_control-group">

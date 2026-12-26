@@ -11,6 +11,7 @@ use PointController;
 use Rhymix\Framework\Exceptions\InvalidRequest;
 use Rhymix\Framework\Exception;
 use Rhymix\Modules\Sociallogin\Base;
+use Rhymix\Modules\Sociallogin\Models\Agreement as AgreementModel;
 use Rhymix\Modules\Sociallogin\Models\Config as ConfigModel;
 use Rhymix\Modules\Sociallogin\Models\User as UserModel;
 
@@ -96,7 +97,7 @@ class Connect extends Base
 					}
 
 					// 로그인 후 페이지 이동 (회원 설정 참조)
-					$redirect_url = getModel('module')->getModuleConfig('member')->after_login_url ?: getNotEncodedUrl('', 'mid', $_SESSION['sociallogin_current']['mid'], 'act', '');
+					$redirect_url = self::getAfterLoginUrl();
 					break;
 				case 'recheck':
 					$recheckBool = $this->reCheckSns($oDriver, $type);
@@ -268,6 +269,13 @@ class Connect extends Base
 				$boolRequired = true;
 			}
 
+			// 사용 중인 약관이 있으면 자동으로 동의 처리하지 않고 약관 동의 화면에서 직접 동의를 받음
+			$agreements = AgreementModel::getActiveAgreements();
+			if ($agreements)
+			{
+				$boolRequired = true;
+			}
+
 			// 미리 소셜 내용 기록.
 			$_SESSION['tmp_sociallogin_input_add_info'] = $oDriver->getSocial();
 			$_SESSION['tmp_sociallogin_input_add_info']['nick_name'] = $nick_name;
@@ -326,7 +334,7 @@ class Connect extends Base
 
 				//TODO (BjRambo) :check again, why save to sessionData?
 				$_SESSION['sociallogin_access_data'] = $args;
-				return $this->setRedirectUrl(getNotEncodedUrl('', 'module', 'member', 'act', 'dispSocialloginMemberSignup', 'service', $oDriver->getService()));
+				return $this->setRedirectUrl(getNotEncodedUrl('', 'module', 'member', 'act', $agreements ? 'dispSocialloginMemberAgreement' : 'dispSocialloginMemberSignup', 'service', $oDriver->getService()));
 			}
 
 			Context::setRequestMethod('POST');
@@ -334,7 +342,6 @@ class Connect extends Base
 			Context::set('nick_name', $nick_name, true);
 			Context::set('user_name', $serviceAccessData->profile['user_name'], true);
 			Context::set('email_address', $email, true);
-			Context::set('accept_agreement', 'Y', true);
 
 			Context::set('homepage', $extend->homepage, true);
 			Context::set('blog', $extend->blog, true);
@@ -497,6 +504,10 @@ class Connect extends Base
 			throw new Exception('msg_errer_api_connect');
 		}
 
+		// 이전에 중단된 가입 또는 로그인 정보 제거
+		unset($_SESSION['sociallogin_pending_login'], $_SESSION['sociallogin_agreed'], $_SESSION['sociallogin_add_info']);
+		unset($_SESSION['sociallogin_access_data'], $_SESSION['tmp_sociallogin_input_add_info']);
+
 		// SNS ID로 회원 검색
 		$do_login = false;
 		if (($sns_info = UserModel::getMemberSnsById($serviceAccessData->profile['sns_id'], $service)) && $sns_info->member_srl)
@@ -533,26 +544,6 @@ class Connect extends Base
 				}
 			}
 
-			// 계정 아이디 셋팅
-			if (getModel('member')->getMemberConfig()->identifier == 'email_address')
-			{
-				$user_id = $member_info->email_address;
-			}
-			else
-			{
-				$user_id = $member_info->user_id;
-			}
-
-			// 회원 모듈에 로그인 요청
-			$output = getController('member')->doLogin($user_id, '', self::getConfig()->sns_keep_signed == 'Y' ? true : false);
-			if (!$output->toBool())
-			{
-				return $output;
-			}
-
-			// SNS 세션 등록
-			$_SESSION['sns_login'] = $oDriver->getService();
-
 			// 로그인시마다 SNS 회원 정보 갱신
 			$args = new \stdClass;
 			$args->refresh_token = $serviceAccessData->token['refresh'];
@@ -575,7 +566,15 @@ class Connect extends Base
 			}
 			$args->service = $oDriver->getService();
 			$args->member_srl = $member_info->member_srl;
-			$output = executeQuery('sociallogin.updateMemberSns', $args);
+
+			// 새로운 약관이 있으면 동의를 받을 때까지 로그인을 보류 (차단된 회원은 그대로 진행하여 회원 모듈의 안내를 표시)
+			if ($member_info->denied !== 'Y' && substr($member_info->limit_date ?? '', 0, 8) < date('Ymd') && AgreementModel::getPendingAgreements($member_info->member_srl))
+			{
+				$_SESSION['sociallogin_pending_login'] = ['member_srl' => $member_info->member_srl, 'sns_args' => $args, 'time' => time()];
+				return $this->setRedirectUrl(getNotEncodedUrl('', 'module', 'member', 'act', 'dispSocialloginMemberAgreement'));
+			}
+
+			$output = $this->completeLogin($member_info, $args);
 			if (!$output->toBool())
 			{
 				return $output;
@@ -592,6 +591,37 @@ class Connect extends Base
 		}
 
 		return new BaseObject();
+	}
+
+	/**
+	 * SNS 인증과 약관 동의를 마친 회원의 로그인 처리
+	 * @param object $member_info
+	 * @param object $sns_args 갱신할 SNS 회원 정보
+	 * @return BaseObject
+	 */
+	public function completeLogin($member_info, $sns_args)
+	{
+		// 계정 아이디 셋팅
+		if (getModel('member')->getMemberConfig()->identifier == 'email_address')
+		{
+			$user_id = $member_info->email_address;
+		}
+		else
+		{
+			$user_id = $member_info->user_id;
+		}
+
+		// 회원 모듈에 로그인 요청
+		$output = getController('member')->doLogin($user_id, '', self::getConfig()->sns_keep_signed == 'Y' ? true : false);
+		if (!$output->toBool())
+		{
+			return $output;
+		}
+
+		// SNS 세션 등록
+		$_SESSION['sns_login'] = $sns_args->service;
+
+		return executeQuery('sociallogin.updateMemberSns', $sns_args);
 	}
 
 	/**

@@ -11,6 +11,7 @@ use Rhymix\Framework\Exception;
 use Rhymix\Framework\Pagination;
 use Rhymix\Framework\Session;
 use Rhymix\Modules\Sociallogin\Base;
+use Rhymix\Modules\Sociallogin\Models\Agreement as AgreementModel;
 use Rhymix\Modules\Sociallogin\Models\Config as ConfigModel;
 use Rhymix\Modules\Sociallogin\Models\User as UserModel;
 
@@ -313,10 +314,246 @@ class User extends Base
 		$this->setRedirectUrl(getNotEncodedUrl('', 'mid', Context::get('mid'), 'act', 'dispSocialloginSnsManage'));
 	}
 
+	/**
+	 * SNS 가입 또는 로그인 중 약관 동의 화면
+	 */
+	public function dispSocialloginMemberAgreement()
+	{
+		$agreements = AgreementModel::getSessionAgreements();
+
+		$oMemberView = \MemberView::getInstance();
+		if (!$oMemberView->checkMidAndRedirect())
+		{
+			$this->setRedirectUrl($oMemberView->getRedirectUrl());
+			return;
+		}
+
+		Context::set('agreements', $agreements);
+		Context::set('is_signup', empty($_SESSION['sociallogin_pending_login']));
+		\MemberView::setMemberPageBrowserTitle(lang('sociallogin.agreement_title'));
+		$this->setTemplateFile('agreement');
+	}
+
+	/**
+	 * 약관 동의 처리. 가입 중이면 가입 화면으로, 로그인 중이면 로그인을 마치고 추가 정보 입력 화면으로 이동
+	 */
+	public function procSocialloginMemberAgreement()
+	{
+		if (Context::get('cancel') === 'Y')
+		{
+			self::clearSession();
+			$this->setRedirectUrl(getNotEncodedUrl(''));
+			return;
+		}
+
+		$accept_agreement = Context::get('accept_agreement');
+		$agreed = [];
+		foreach (AgreementModel::getSessionAgreements() as $i => $agreement)
+		{
+			$agreed[$i] = is_array($accept_agreement) && ($accept_agreement[$i] ?? '') === 'Y' ? 'Y' : 'N';
+			if ($agreement->type === 'required' && $agreed[$i] !== 'Y')
+			{
+				throw new Exception('msg_agreement_required');
+			}
+		}
+
+		// 가입 중이면 동의 내용을 보관했다가 가입할 때 회원 모듈에 전달
+		if (empty($_SESSION['sociallogin_pending_login']))
+		{
+			$_SESSION['sociallogin_agreed'] = $agreed;
+			$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'member', 'act', 'dispSocialloginMemberSignup'));
+			return;
+		}
+
+		$pending_login = $_SESSION['sociallogin_pending_login'];
+		$member_info = MemberModel::getMemberInfoByMemberSrl($pending_login['member_srl']);
+		if (empty($member_info->member_srl))
+		{
+			self::clearSession();
+			throw new InvalidRequest;
+		}
+
+		$oDB = \DB::getInstance();
+		$oDB->begin();
+		foreach ($agreed as $i => $value)
+		{
+			$args = ['member_srl' => $member_info->member_srl, 'agreement_sequence' => $i, 'agreed' => $value];
+			foreach (['member.deleteAgreed', 'member.insertAgreed'] as $query_id)
+			{
+				$output = executeQuery($query_id, $args);
+				if (!$output->toBool())
+				{
+					$oDB->rollback();
+					return $output;
+				}
+			}
+		}
+		$oDB->commit();
+
+		unset($_SESSION['sociallogin_pending_login']);
+		$output = Connect::getInstance()->completeLogin($member_info, $pending_login['sns_args']);
+		if (!$output->toBool())
+		{
+			return $output;
+		}
+
+		$_SESSION['sociallogin_add_info'] = ['member_srl' => $member_info->member_srl, 'redirect_url' => self::getAfterLoginUrl()];
+		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'member', 'act', 'dispSocialloginMemberAddInfo'));
+	}
+
+	/**
+	 * 약관 동의 후 로그인한 회원의 미입력 정보 입력 화면
+	 */
+	public function dispSocialloginMemberAddInfo()
+	{
+		$redirect_url = $this->_getAddInfoRedirectUrl();
+
+		// 회원정보 수정 화면의 입력 항목을 그대로 사용. 재인증 상태는 이 화면 밖에서 쓸 수 없도록 바로 제거
+		$oMemberView = \MemberView::getInstance();
+		$_SESSION['rechecked_password_step'] = 'VALIDATE_PASSWORD';
+		try
+		{
+			$oMemberView->dispMemberModifyInfo();
+		}
+		finally
+		{
+			unset($_SESSION['rechecked_password_step']);
+		}
+		if ($oMemberView->getRedirectUrl())
+		{
+			$this->setRedirectUrl($oMemberView->getRedirectUrl());
+			return;
+		}
+
+		$formTags = $this->_removeFilledFormTags(Context::get('formTags'), UserModel::getFilledFields($this->user->member_srl));
+		if (!$formTags)
+		{
+			unset($_SESSION['sociallogin_add_info']);
+			$this->setRedirectUrl($redirect_url);
+			return;
+		}
+
+		Context::set('formTags', $formTags);
+		Context::set('skip_url', $redirect_url);
+		\MemberView::setMemberPageBrowserTitle(lang('sociallogin.add_info_title'));
+		$this->setTemplateFile('add_info');
+	}
+
+	/**
+	 * 미입력 정보 저장. 이미 입력된 항목은 요청 값을 무시하고 기존 값을 유지
+	 */
+	public function procSocialloginMemberAddInfo()
+	{
+		$redirect_url = $this->_getAddInfoRedirectUrl();
+
+		$filled = UserModel::getFilledFields($this->user->member_srl);
+		foreach ($filled as $name => $value)
+		{
+			Context::set($name, $value);
+		}
+		foreach (['allow_mailing', 'allow_message'] as $name)
+		{
+			Context::set($name, $this->user->{$name});
+		}
+		if (isset($filled['phone_number']))
+		{
+			Context::set('phone_country', $this->user->phone_country);
+		}
+
+		$_SESSION['rechecked_password_step'] = 'INPUT_DATA';
+		try
+		{
+			$output = MemberController::getInstance()->procMemberModifyInfo();
+		}
+		finally
+		{
+			unset($_SESSION['rechecked_password_step']);
+		}
+		if ($output instanceof \BaseObject && !$output->toBool())
+		{
+			return $output;
+		}
+
+		unset($_SESSION['sociallogin_add_info']);
+		$this->setMessage('success_updated');
+		$this->setRedirectUrl($redirect_url);
+	}
+
+	/**
+	 * 약관 동의 직후의 본인인지 확인하고, 추가 정보 입력을 마친 후 이동할 주소를 반환
+	 */
+	protected function _getAddInfoRedirectUrl(): string
+	{
+		$add_info = $_SESSION['sociallogin_add_info'] ?? null;
+		if (!$this->user->isMember() || !$add_info || $add_info['member_srl'] !== $this->user->member_srl)
+		{
+			throw new InvalidRequest;
+		}
+
+		return $add_info['redirect_url'];
+	}
+
+	/**
+	 * 이미 입력된 항목을 입력 폼에서 제외
+	 */
+	protected function _removeFilledFormTags(array $formTags, array $filled): array
+	{
+		foreach ($formTags as $key => $formTag)
+		{
+			if (array_key_exists($formTag->name, $filled))
+			{
+				unset($formTags[$key]);
+			}
+			elseif ($formTag->name === 'birthday')
+			{
+				// 회원 모듈의 생일 입력란은 회원 스킨의 스크립트가 있어야 입력할 수 있으므로 브라우저 기본 날짜 입력란으로 대체
+				$formTag->inputTag = sprintf('<input type="date" name="birthday_ui" id="birthday" value="" min="%s" max="%s" />', date('Y-m-d', strtotime('-200 years')), date('Y-m-d'));
+			}
+		}
+
+		return $formTags;
+	}
+
+	/**
+	 * SNS에서 받아 온 가입 정보 (항목 이름 => 값). 여기에 있는 항목은 직접 입력받지 않음
+	 */
+	protected function _getSocialSignupValues(): array
+	{
+		if (empty($_SESSION['sociallogin_access_data']) || empty($_SESSION['tmp_sociallogin_input_add_info']))
+		{
+			throw new InvalidRequest;
+		}
+
+		$access_data = $_SESSION['sociallogin_access_data'];
+		return array_filter([
+			'user_name' => $access_data->name,
+			'email_address' => $access_data->email,
+			'homepage' => $access_data->homepage,
+			'blog' => $access_data->blog,
+			'birthday' => $access_data->birthday,
+			'gender' => $access_data->gender,
+			'age' => $access_data->age,
+		]);
+	}
+
 	public function dispSocialloginMemberSignup()
 	{
+		$filled = $this->_getSocialSignupValues();
+
+		// 아직 응답하지 않은 약관이 있으면 약관 동의 화면으로 이동
+		if (array_diff_key(AgreementModel::getActiveAgreements(), $_SESSION['sociallogin_agreed'] ?? []))
+		{
+			$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'member', 'act', 'dispSocialloginMemberAgreement'));
+			return;
+		}
+
 		$oMemberView = \MemberView::getInstance();
 		$oMemberView->dispMemberSignUpForm();
+		if ($oMemberView->getRedirectUrl())
+		{
+			$this->setRedirectUrl($oMemberView->getRedirectUrl());
+			return;
+		}
 
 		$formTags = Context::get('formTags');
 
@@ -338,36 +575,31 @@ class User extends Base
 			}
 		}
 
-		if($_SESSION['tmp_sociallogin_input_add_info'])
+		// 회원 아이디는 자동으로 생성하고, 이메일 주소는 아래의 별도 항목으로 입력받음
+		$hidden = $filled + ['user_id' => '', 'email_address' => ''];
+		if (isset($_SESSION['tmp_sociallogin_input_add_info']['profile_dir']))
 		{
-			foreach ($formTags as $key => $formtag)
-			{
-				if(!preg_match('/>*</', $formtag->title))
-				{
-					unset($formTags[$key]);
-				}
-				if($_SESSION['tmp_sociallogin_input_add_info']['nick_name'])
-				{
-					if($formtag->name == 'user_id')
-					{
-						unset($formTags[$key]);
-					}
+			$hidden['profile_image'] = '';
+		}
+		$formTags = $this->_removeFilledFormTags($formTags, $hidden);
 
-					if($formtag->name == 'user_name')
-					{
-						unset($formTags[$key]);
-					}
-				}
+		// SNS 닉네임을 기본값으로 제시
+		foreach ($formTags as $formTag)
+		{
+			if ($formTag->name === 'nick_name')
+			{
+				$input = new \Rhymix\Modules\Extravar\Models\Value(0, 1, '', 'text');
+				$input->parent_type = 'member';
+				$input->input_name = $input->input_id = 'nick_name';
+				$input->value = $_SESSION['tmp_sociallogin_input_add_info']['nick_name'];
+				$formTag->inputTag = $input->getFormHTML();
 			}
 		}
+
 		$identifierForm = new \stdClass;
-		$identifierForm->title = lang($oMemberView->member_config->identifier);
-		$identifierForm->name = $oMemberView->member_config->identifier;
-		$identifierForm->show = true;
-		if(isset($_SESSION['tmp_sociallogin_input_add_info']['email_address']))
-		{
-			$identifierForm->show = false;
-		}
+		$identifierForm->title = lang('email_address');
+		$identifierForm->name = 'email_address';
+		$identifierForm->show = !isset($filled['email_address']);
 
 		Context::set('formVars', $formVars);
 		Context::set('formTags', $formTags);
@@ -380,31 +612,18 @@ class User extends Base
 
 	public function procSocialloginMemberSignup()
 	{
+		$social_values = $this->_getSocialSignupValues();
+		$email = $social_values['email_address'] ?? Context::get('email_address');
+
 		Context::setRequestMethod('POST');
-		$password = \Rhymix\Framework\Password::getRandomPassword(13);
-		$nick_name = preg_replace('/[\pZ\pC]+/u', '', $_SESSION['sociallogin_access_data']->nick_name);
-
-		$vars = Context::getRequestVars();
-		if($vars->email_address)
+		Context::set('password', \Rhymix\Framework\Password::getRandomPassword(13), true);
+		foreach ($social_values as $name => $value)
 		{
-			$email = $vars->email_address;
-		}
-		else
-		{
-			$email = $_SESSION['sociallogin_access_data']->email;
+			Context::set($name, $value, true);
 		}
 
-		Context::set('password', $password, true);
-//		Context::set('nick_name', $nick_name, true);
-		Context::set('user_name', $_SESSION['sociallogin_access_data']->name, true);
-		Context::set('email_address', $email, true);
-		Context::set('accept_agreement', 'Y', true);
-
-		Context::set('homepage', $_SESSION['sociallogin_access_data']->homepage, true);
-		Context::set('blog', $_SESSION['sociallogin_access_data']->blog, true);
-		Context::set('birthday', $_SESSION['sociallogin_access_data']->birthday, true);
-		Context::set('gender', $_SESSION['sociallogin_access_data']->gender, true);
-		Context::set('age', $_SESSION['sociallogin_access_data']->age, true);
+		// 약관 동의 화면에서 선택한 내용만 사용
+		Context::set('accept_agreement', $_SESSION['sociallogin_agreed'] ?? [], true);
 
 		// 회원 모듈에 가입 요청
 		// try 를 쓰는이유는 회원가입시 어떤 실패가 일어나는 경우 BaseObject으로 리턴하지 않기에 에러를 출력하기 위함입니다.
@@ -438,6 +657,7 @@ class User extends Base
 			throw new Exception('msg_error_register_sns');
 		}
 
+		$redirect_url = self::getAfterLoginUrl();
 		self::clearSession();
 
 		// 가입 완료 후 메세지 출력 (메일 인증 메세지)
@@ -447,10 +667,6 @@ class User extends Base
 		}
 		$this->setMessage('가입이 완료되었습니다.');
 
-		unset($_SESSION['tmp_sociallogin_input_add_info']);
-		unset($_SESSION['tmp_sociallogin_input_add_info']);
-
-		$redirect_url = getModel('module')->getModuleConfig('member')->after_login_url ?: getNotEncodedUrl('', 'mid', $_SESSION['sociallogin_current']['mid'], 'act', '');
 		$this->setRedirectUrl($redirect_url);
 	}
 

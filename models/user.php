@@ -79,6 +79,41 @@ class User extends Base
 	}
 
 	/**
+	 * 이미 입력되어 있어 추가 입력을 받지 않을 회원 정보 (항목 이름 => 기존 값)
+	 */
+	public static function getFilledFields(int $member_srl): array
+	{
+		$member_info = MemberModel::getMemberInfoByMemberSrl($member_srl);
+		$member_info->signature = MemberModel::getSignature($member_srl);
+
+		// 계정 정보는 비어 있더라도 이 화면에서 변경할 수 없음
+		$filled = [];
+		foreach (['user_id', 'email_address', 'nick_name'] as $name)
+		{
+			$filled[$name] = $member_info->{$name};
+		}
+
+		foreach (array_merge(array_column(MemberModel::getMemberConfig()->signupForm, 'name'), ['signature']) as $name)
+		{
+			$value = $member_info->{$name} ?? '';
+			if (is_object($value))
+			{
+				// 이미지는 기존 파일을 유지하도록 값을 비워 둠
+				$filled[$name] = null;
+			}
+			elseif (trim(implode('', (array)$value)) !== '' && !($name === 'birthday' && !intval($value)))
+			{
+				$filled[$name] = $value;
+			}
+		}
+
+		// 비밀번호 해시가 새 비밀번호로 처리되지 않도록 항상 비워 둠 (빈 값이면 기존 비밀번호 유지)
+		$filled['password'] = '';
+
+		return $filled;
+	}
+
+	/**
 	 * @param $service
 	 * @param null $member_srl
 	 * @return bool|object

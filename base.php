@@ -134,6 +134,16 @@ class Base extends \ModuleObject
 		unset($_SESSION['sociallogin_access_data']);
 		unset($_SESSION['tmp_sociallogin_input_add_info']);
 		unset($_SESSION['sociallogin_current']);
+		unset($_SESSION['sociallogin_pending_login']);
+		unset($_SESSION['sociallogin_agreed']);
+	}
+
+	/**
+	 * 로그인 또는 가입을 마친 후 이동할 주소 (회원 설정 참조)
+	 */
+	public static function getAfterLoginUrl(): string
+	{
+		return ModuleModel::getModuleConfig('member')->after_login_url ?: getNotEncodedUrl('', 'mid', $_SESSION['sociallogin_current']['mid'] ?? '', 'act', '');
 	}
 
 	/**
