@@ -109,6 +109,19 @@ class Connect extends Base
 					{
 						$redirect_url = getNotEncodedUrl('', 'mid', 'member', 'act', 'dispSocialloginMemberModifyPassword');
 					}
+					elseif($_SESSION['sociallogin_target'] === 'dispMemberLeave')
+					{
+						// 탈퇴는 가입할 때 사용한 SNS로 인증한 경우에만 허용
+						if($recheckBool && in_array($service, array_column(UserModel::getSignupSnsList($this->user->member_srl), 'service'), true))
+						{
+							$_SESSION['sociallogin_leave_auth'] = ['member_srl' => $this->user->member_srl, 'time' => time()];
+						}
+						else
+						{
+							$error = lang('sociallogin.msg_invalid_sns_account');
+						}
+						$redirect_url = getNotEncodedUrl('', 'mid', 'member', 'act', 'dispSocialloginMemberLeave');
+					}
 					else
 					{
 						$redirect_url = getNotEncodedUrl('', 'mid', 'member', 'act', $_SESSION['sociallogin_target']);

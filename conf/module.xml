@@ -23,8 +23,13 @@
 			<route route="social/modify_password" />
 		</action>
 
+		<action name="dispSocialloginMemberLeave" class="Controllers\User" standalone="true">
+			<route route="social/leave" />
+		</action>
+
 		<action name="procSocialloginMemberSignup" class="Controllers\User" standalone="true" />
 		<action name="procSocialloginMemberModifyPassword" class="Controllers\User" standalone="true" />
+		<action name="procSocialloginMemberLeave" class="Controllers\User" standalone="true" />
 
 		<action name="dispSocialloginAdminSettingApi" class="Controllers\Admin" menu_name="sociallogin"/>
 		<action name="dispSocialloginAdminSetting" class="Controllers\Admin" menu_name="sociallogin"/>

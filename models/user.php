@@ -10,6 +10,11 @@ use Rhymix\Modules\Sociallogin\Base;
 class User extends Base
 {
 	/**
+	 * 탈퇴용 SNS 인증의 유효 시간 (초)
+	 */
+	public const LEAVE_AUTH_LIFETIME = 600;
+
+	/**
 	 * @brief 회원 SNS
 	 */
 	public static function getMemberSnsList($member_srl = null, $type = 'login')
@@ -42,6 +47,35 @@ class User extends Base
 		}
 
 		return $memberSNSList;
+	}
+
+	/**
+	 * 가입할 때 사용한 SNS 목록 (가입 후 추가로 연결한 SNS는 제외)
+	 */
+	public static function getSignupSnsList(int $member_srl): array
+	{
+		$member_info = MemberModel::getMemberInfoByMemberSrl($member_srl);
+		if (empty($member_info->member_srl))
+		{
+			return [];
+		}
+
+		// memberUserPrev()와 같은 기준으로 가입 시 등록된 SNS를 구분
+		$regdate_less = date('YmdHis', strtotime(sprintf('%s +1 minute', $member_info->regdate)));
+
+		return array_filter(self::getMemberSnsList($member_srl, 'recheck') ?: [], function($sns_info) use($regdate_less) {
+			return $sns_info->regdate < $regdate_less;
+		});
+	}
+
+	/**
+	 * 현재 로그인한 회원이 탈퇴를 위한 SNS 인증을 마쳤는지 확인
+	 */
+	public static function isLeaveVerified(): bool
+	{
+		$auth = $_SESSION['sociallogin_leave_auth'] ?? null;
+
+		return $auth && $auth['member_srl'] === Session::getMemberSrl() && $auth['time'] > time() - self::LEAVE_AUTH_LIFETIME;
 	}
 
 	/**

@@ -29,6 +29,24 @@ class EventHandlers extends Base
 		$act = $oModule->act;
 		$checkAct = false;
 
+		// SNS로 가입한 회원은 비밀번호 대신 가입한 SNS로 인증한 후 탈퇴
+		if ($act === 'dispMemberLeave' && $this->user->isMember() && UserModel::getSignupSnsList($this->user->member_srl))
+		{
+			if (UserModel::isLeaveVerified() || (self::getConfig()->delete_member_forbid ?? '') === 'Y')
+			{
+				$redirect_act = 'dispSocialloginMemberLeave';
+			}
+			else
+			{
+				$_SESSION['sociallogin_target'] = $act;
+				$redirect_act = 'dispSocialloginMemberAuthRecheck';
+			}
+
+			header('Location: ' . getNotEncodedUrl('', 'mid', 'member', 'act', $redirect_act), true, 302);
+			Context::close();
+			exit;
+		}
+
 		if($act === 'dispMemberModifyInfo' || $act === 'dispMemberModifyPassword')
 		{
 			if($_SESSION['rechecked_password_step'] !== 'VALIDATE_PASSWORD')

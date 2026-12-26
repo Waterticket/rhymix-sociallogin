@@ -467,7 +467,14 @@ class User extends Base
 			throw new Exception('msg_invalid_request');
 		}
 
-		$userSNSList = \Rhymix\Modules\Sociallogin\Models\User::getMemberSnsList(\Rhymix\Framework\Session::getMemberSrl(), 'recheck');
+		if($_SESSION['sociallogin_target'] === 'dispMemberLeave')
+		{
+			$userSNSList = UserModel::getSignupSnsList(Session::getMemberSrl());
+		}
+		else
+		{
+			$userSNSList = \Rhymix\Modules\Sociallogin\Models\User::getMemberSnsList(\Rhymix\Framework\Session::getMemberSrl(), 'recheck');
+		}
 		Context::set('member_sns_list', $userSNSList);
 
 		$this->setTemplateFile('recheck_auth');
@@ -565,5 +572,65 @@ class User extends Base
 			$returnUrl = getNotEncodedUrl('', 'mid', Context::get('mid'), 'act', 'dispMemberInfo');
 		}
 		$this->setRedirectUrl($returnUrl);
+	}
+
+	/**
+	 * SNS 인증을 마친 회원의 탈퇴 확인 화면
+	 */
+	public function dispSocialloginMemberLeave()
+	{
+		if (!$this->user->isMember())
+		{
+			throw new \Rhymix\Framework\Exceptions\MustLogin;
+		}
+
+		if ((self::getConfig()->delete_member_forbid ?? '') === 'Y')
+		{
+			throw new \Rhymix\Framework\Exceptions\NotPermitted('msg_delete_member_forbidden');
+		}
+
+		// 인증하지 않았거나 만료되었으면 처음부터 다시 진행
+		if (!UserModel::isLeaveVerified())
+		{
+			$this->setRedirectUrl(getNotEncodedUrl('', 'mid', 'member', 'act', 'dispMemberLeave'));
+			return;
+		}
+
+		$this->setTemplateFile('delete_member');
+	}
+
+	/**
+	 * SNS 인증을 마친 회원의 탈퇴 처리 (비밀번호 확인을 제외하고 procMemberLeave와 동일)
+	 */
+	public function procSocialloginMemberLeave()
+	{
+		if (!$this->user->isMember())
+		{
+			throw new \Rhymix\Framework\Exceptions\MustLogin;
+		}
+
+		if ((self::getConfig()->delete_member_forbid ?? '') === 'Y')
+		{
+			throw new \Rhymix\Framework\Exceptions\NotPermitted('msg_delete_member_forbidden');
+		}
+
+		if (!UserModel::isLeaveVerified())
+		{
+			throw new Exception('msg_leave_auth_required');
+		}
+
+		$member_srl = $this->user->member_srl;
+		$output = MemberController::getInstance()->deleteMember($member_srl);
+		if (!$output->toBool())
+		{
+			return $output;
+		}
+
+		MemberController::insertAuthLog($member_srl, 'leave');
+		executeQuery('member.deleteAutologin', ['member_srl' => $member_srl]);
+		Session::logout();
+
+		$this->setMessage('success_leaved');
+		$this->setRedirectUrl(getNotEncodedUrl(''));
 	}
 }

@@ -4,14 +4,13 @@
 	<p>{$lang->about_delete_member_info}</p>
 </div>
 
-<div cond="$XE_VALIDATOR_MESSAGE && $XE_VALIDATOR_ID == ''" class="message {$XE_VALIDATOR_MESSAGE_TYPE}">
+<div cond="$XE_VALIDATOR_MESSAGE" class="message {$XE_VALIDATOR_MESSAGE_TYPE}">
 	<p>{$XE_VALIDATOR_MESSAGE}</p>
 </div>
 <form action="./" method="post">
-	<input type="hidden" name="module" value="member" />
-	<input type="hidden" name="act" value="procMemberLeave" />
+	<input type="hidden" name="module" value="sociallogin" />
+	<input type="hidden" name="act" value="procSocialloginMemberLeave" />
 	<input type="hidden" name="mid" value="{$mid}" />
-	<input type="hidden" name="password" value="{$logged_info->member_srl}" />
 	<div>
 		<span class="input-append">
 			<input type="text" value="{$logged_info->nick_name}" readonly title="{$lang->nick_name}" />
