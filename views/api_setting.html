@@ -56,7 +56,7 @@
 	<section class="section">
 		<h1>Kakao API</h1>
 		<div class="x_control-group">
-			<label class="x_control-label" for="kakao_client_id">Client ID</label>
+			<label class="x_control-label" for="kakao_client_id">REST API Key</label>
 			<div class="x_controls">
 				<input type="text" name="kakao_client_id" id="kakao_client_id" value="{$config->kakao_client_id}" />
 				<a href="#kakao_client_id_help" class="x_icon-question-sign" data-toggle>{$lang->help}</a>
@@ -64,9 +64,17 @@
 			</div>
 		</div>
 		<div class="x_control-group">
-			<label class="x_control-label">Redirect Path</label>
+			<label class="x_control-label" for="kakao_client_secret">Client Secret</label>
 			<div class="x_controls">
-				{getNotEncodedUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback','service','kakao')}
+				<input type="text" name="kakao_client_secret" id="kakao_client_secret" value="{$config->kakao_client_secret ?? ''}" />
+				<a href="#kakao_client_secret_help" class="x_icon-question-sign" data-toggle>{$lang->help}</a>
+				<p id="kakao_client_secret_help" class="x_help-block" hidden>{$lang->about_kakao_client_secret}</p>
+			</div>
+		</div>
+		<div class="x_control-group">
+			<label class="x_control-label">Redirect URI</label>
+			<div class="x_controls">
+				{getNotEncodedFullUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback','service','kakao')}
 			</div>
 		</div>
 	</section>

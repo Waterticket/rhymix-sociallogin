@@ -14,12 +14,17 @@ class Kakao extends Base
 	 */
 	public function createAuthUrl(string $type = 'login'): string
 	{
+		// PKCE : 원본 값은 세션에만 보관하고 해시만 전송
+		$_SESSION['sociallogin_auth']['code_verifier'] = \Rhymix\Framework\Security::getRandom(64);
+
 		// 요청 파라미터
 		$params = [
 			'response_type' => 'code',
 			'client_id'     => $this->config->kakao_client_id,
 			'redirect_uri'  => getNotEncodedFullUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback', 'service', 'kakao'),
 			'state'         => $_SESSION['sociallogin_auth']['state'],
+			'code_challenge'        => rtrim(strtr(base64_encode(hash('sha256', $_SESSION['sociallogin_auth']['code_verifier'], true)), '+/', '-_'), '='),
+			'code_challenge_method' => 'S256',
 		];
 
 		return self::KAKAO_OAUTH2_URI . 'authorize?' . http_build_query($params, '', '&');
@@ -32,22 +37,43 @@ class Kakao extends Base
 	function authenticate()
 	{
 		// 위변조 체크
-		if (!\Context::get('code') || \Context::get('state') !== $_SESSION['sociallogin_auth']['state'])
+		if (\Context::get('state') !== $_SESSION['sociallogin_auth']['state'])
 		{
 			return new \BaseObject(-1, 'msg_invalid_request');
 		}
 
-		// API 요청 : 엑세스 토큰
-		$token = $this->requestAPI('token', [
-			'code'         => \Context::get('code'),
-			'grant_type'   => 'authorization_code',
-			'client_id'    => $this->config->kakao_client_id,
-			'redirect_uri' => getNotEncodedFullUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback', 'service', 'kakao'),
-		]);
+		// 사용자가 동의를 취소했거나 카카오에서 오류를 반환한 경우
+		if ($error = \Context::get('error'))
+		{
+			if ($error === 'access_denied')
+			{
+				return new \BaseObject(-1, lang('sociallogin.msg_kakao_access_denied'));
+			}
+			return new \BaseObject(-1, sprintf(lang('sociallogin.msg_kakao_api_error'), preg_replace('/[^a-zA-Z0-9_]/', '', strval($error))));
+		}
+
+		if (!\Context::get('code'))
+		{
+			return new \BaseObject(-1, 'msg_invalid_request');
+		}
+
+		// API 요청 : 엑세스 토큰 (PKCE 적용 전에 시작한 로그인에는 code_verifier가 없으므로 생략)
+		$token = $this->requestToken(array_filter([
+			'code'          => \Context::get('code'),
+			'grant_type'    => 'authorization_code',
+			'redirect_uri'  => getNotEncodedFullUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback', 'service', 'kakao'),
+			'code_verifier' => $_SESSION['sociallogin_auth']['code_verifier'] ?? null,
+		]));
+
+		// 토큰 발급 실패
+		if (empty($token['access_token']))
+		{
+			return new \BaseObject(-1, sprintf(lang('sociallogin.msg_kakao_api_error'), $token['error_code'] ?? 'token'));
+		}
 
 		// 토큰 삽입
 		$accessValue['access'] = $token['access_token'];
-		$accessValue['refresh'] = $token['refresh_token'];
+		$accessValue['refresh'] = $token['refresh_token'] ?? '';
 
 		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('kakao', 'token', $accessValue);
 		
@@ -68,33 +94,33 @@ class Kakao extends Base
 		}
 
 		// API 요청 : 프로필
-		if (!($profile = $this->requestAPI('v2/user/me', [], $serviceAccessData->token['access'])) || !$profile['id'])
+		if (empty(($profile = $this->requestAPI('v2/user/me', ['secure_resource' => 'true'], $serviceAccessData->token['access']))['id']))
 		{
 			// API 요청 : 앱 가입 (프로필을 불러올 수 없다면)
 			$this->requestAPI('v1/user/signup', [], $serviceAccessData->token['access']);
 
 			// API 요청 : 프로필 (앱 가입 후 재요청)
-			if (!($profile = $this->requestAPI('v2/user/me', [], $serviceAccessData->token['access'])) || !$profile['id'])
+			if (empty(($profile = $this->requestAPI('v2/user/me', ['secure_resource' => 'true'], $serviceAccessData->token['access']))['id']))
 			{
+				// 일시적인 오류로 기존 회원의 카카오 연결이 해제되지 않도록 토큰을 비워 롤백(연결 해제)을 막음
+				\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('kakao', 'token', ['access' => '', 'refresh' => '']);
 				return new \BaseObject(-1, 'msg_errer_api_connect');
 			}
 		}
 
-		// API 요청 : 카카오 스토리 프로필 (스토리에 가입되어 있을 경우 추가)
-		if (($story = $this->requestAPI('v1/api/story/profile', [], $serviceAccessData->token['access'])) && $story['nickName'])
+		$account = $profile['kakao_account'] ?? [];
+
+		// 이메일 (카카오에서 유효하고 인증된 것으로 확인된 경우에만 사용)
+		if (!empty($account['email']) && ($account['is_email_valid'] ?? false) === true && ($account['is_email_verified'] ?? false) === true)
 		{
-			$profile['story'] = $story;
-		}
-		
-		if(isset($profile['kakao_account']['email']))
-		{
-			$profileValue['email_address'] = $profile['kakao_account']['email'];
+			$profileValue['email_address'] = $account['email'];
 		}
 
 		$profileValue['sns_id'] = $profile['id'];
-		$profileValue['user_name'] = $profile['properties']['nickname'] ?: $profile['story']['nickName'];
-		$profileValue['profile_image'] = $profile['properties']['profile_image'] ?: $profile['story']['profileImageURL'];
-		$profileValue['url'] = $profile['story']['permalink'] ?: 'http://www.kakao.com/talk';
+		// properties는 지원이 중단된 위치이지만 기존 회원의 정보가 사라지지 않도록 예비로 사용
+		$profileValue['user_name'] = ($account['profile']['nickname'] ?? $profile['properties']['nickname'] ?? '') ?: 'Kakao User';
+		$profileValue['profile_image'] = $account['profile']['profile_image_url'] ?? $profile['properties']['profile_image'] ?? '';
+		$profileValue['url'] = 'https://www.kakao.com/talk';
 		$profileValue['etc'] = $profile;
 
 		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('kakao', 'profile', $profileValue);
@@ -129,60 +155,16 @@ class Kakao extends Base
 		}
 
 		// API 요청 : 토큰 새로고침
-		$token = $this->requestAPI('token', [
-			'refresh_token' => \Rhymix\Modules\Sociallogin\Base::getDriverAuthData('kakao')->token['refresh'],
+		$token = $this->requestToken([
+			'refresh_token' => $refresh_token,
 			'grant_type'    => 'refresh_token',
-			'client_id'     => $this->config->kakao_client_id,
 		]);
 
-		// 새로고침 된 토큰 삽입
+		// 새로고침 된 토큰 삽입 (새로고침 토큰은 만료가 가까울 때만 새로 발급됨)
 		$returnTokenData = [];
-		$returnTokenData['access'] = $token['access_token'];
-		$returnTokenData['refresh'] = $token['refresh_token'];
-
-		// 새로고침 토큰도 새로고침 될 수 있음
-		if ($token['refresh_token'])
-		{
-			$returnTokenData['refresh'] = $token['refresh_token'];
-		}
+		$returnTokenData['access'] = $token['access_token'] ?? '';
+		$returnTokenData['refresh'] = $token['refresh_token'] ?? '';
 		return $returnTokenData;
-	}
-
-	/**
-	 * @brief 연동 체크 (SNS 연동 설정 전 연동 가능 여부를 체크)
-	 */
-	function checkLinkage()
-	{
-		// API 요청 : 카카오 스토리 사용자 여부
-		if (!\Rhymix\Modules\Sociallogin\Base::getDriverAuthData('kakao')->token['access'] || !$user = $this->requestAPI('v1/api/story/isstoryuser', [], \Rhymix\Modules\Sociallogin\Base::getDriverAuthData('kakao')->token['access']))
-		{
-			return new \BaseObject(-1, 'msg_errer_api_connect');
-		}
-
-		// 카카오 스토리 사용자만 연동 가능
-		if ($user['isStoryUser'] !== true)
-		{
-			return new \BaseObject(-1, 'msg_not_kakao_story_user');
-		}
-
-		return new \BaseObject();
-	}
-
-	/**
-	 * @brief SNS로 전송 (연동)
-	 */
-	function post($args)
-	{
-		$serviceAccessData = \Rhymix\Modules\Sociallogin\Base::getDriverAuthData('kakao');
-		
-		// 토큰 체크
-		if (!\Rhymix\Modules\Sociallogin\Base::getDriverAuthData('kakao')->token['access'])
-		{
-			return;
-		}
-
-		// API 요청 : 스토리에 포스팅 (제목 + 게시물 URL)
-		$this->requestAPI('v1/api/story/post/note', ['content' => $args->title . ' ' . $args->url], \Rhymix\Modules\Sociallogin\Base::getDriverAuthData('kakao')->token['access']);
 	}
 
 	/**
@@ -198,10 +180,11 @@ class Kakao extends Base
 
 		$extend = new \stdClass;
 
-		// 생일
-		if ($profile['story']['birthday'])
+		// 생일 (출생연도가 없거나 음력이면 정확한 양력 날짜를 알 수 없으므로 입력하지 않음)
+		$account = $profile['kakao_account'] ?? [];
+		if (!empty($account['birthyear']) && !empty($account['birthday']) && ($account['birthday_type'] ?? '') !== 'LUNAR')
 		{
-			$extend->birthday = date('Y') . $profile['story']['birthday'];
+			$extend->birthday = $account['birthyear'] . $account['birthday'];
 		}
 
 		return $extend;
@@ -213,17 +196,34 @@ class Kakao extends Base
 		return preg_replace('/\?.*/', '', \Rhymix\Modules\Sociallogin\Base::getDriverAuthData('kakao')->profile['profile_image']);
 	}
 
-	function requestAPI($url, $post = [], $authorization = null, $delete = null)
+	/**
+	 * @brief 토큰 발급 및 새로고침 요청 (클라이언트 시크릿은 설정된 경우에만 전송)
+	 */
+	protected function requestToken(array $params): array
 	{
-		if ($authorization)
+		$params['client_id'] = $this->config->kakao_client_id;
+		if (!empty($this->config->kakao_client_secret))
 		{
-			$headers = [
-				'Authorization' => 'Bearer ' . $authorization,
-			];
+			$params['client_secret'] = $this->config->kakao_client_secret;
 		}
 
-		$resource = \FileHandler::getRemoteResource(($url == 'token') ? self::KAKAO_OAUTH2_URI . 'token' : self::KAKAO_API_URI . $url, null, 3, empty($post) ? 'GET' : 'POST', 'application/x-www-form-urlencoded', $headers, [], $post);
-		
-		return json_decode($resource, true);
+		return $this->requestAPI('token', $params);
+	}
+
+	/**
+	 * @brief API 요청 (오류 코드를 확인할 수 있도록 실패한 응답의 본문도 반환)
+	 */
+	function requestAPI($url, $post = [], $authorization = null): array
+	{
+		$headers = ['Content-Type' => 'application/x-www-form-urlencoded'];
+		if ($authorization)
+		{
+			$headers['Authorization'] = 'Bearer ' . $authorization;
+		}
+
+		$response = \Rhymix\Framework\HTTP::request(($url == 'token') ? self::KAKAO_OAUTH2_URI . 'token' : self::KAKAO_API_URI . $url, 'POST', $post, $headers, [], ['timeout' => 3]);
+		$result = json_decode(strval($response->getBody()), true);
+
+		return is_array($result) ? $result : [];
 	}
 }

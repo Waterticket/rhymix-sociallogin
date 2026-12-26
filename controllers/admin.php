@@ -139,6 +139,7 @@ class Admin extends Base
 			'naver_client_id',
 			'naver_client_secret',
 			'kakao_client_id',
+			'kakao_client_secret',
 			'apple_client_id',
 			'apple_team_id',
 			'apple_file_key',
