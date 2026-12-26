@@ -92,14 +92,11 @@ class Naver extends Base
 		// ID
 		$profileValue['sns_id'] = $profile['id'];
 
-		// 이름 (닉네임이 없다면 이름으로 설정)
-		if ($profile['name'] && preg_match('/\*$/', $profile['nickname']))
+		// 이름 (닉네임이 없거나 마스킹되어 있다면 이름으로 설정, 둘 다 제공되지 않을 수 있음)
+		$profileValue['user_name'] = ($profile['nickname'] ?? '') ?: 'Naver User';
+		if (!empty($profile['name']) && (empty($profile['nickname']) || preg_match('/\*$/', $profile['nickname'])))
 		{
 			$profileValue['user_name'] = $profile['name'];
-		}
-		else
-		{
-			$profileValue['user_name'] = $profile['nickname'];
 		}
 
 		// 프로필 이미지
@@ -189,10 +186,10 @@ class Naver extends Base
 			$this->blog = 'http://blog.naver.com/' . str_replace('@naver.com', '', $profile['email']);
 		}
 
-		// 생일
-		if ($profile['birthday'])
+		// 생일 (출생연도가 제공되지 않으면 정확한 날짜를 알 수 없으므로 입력하지 않음)
+		if (!empty($profile['birthyear']) && !empty($profile['birthday']))
 		{
-			$extend->birthday = date('Y') . preg_replace('/[^0-9]*?/', '', $profile['birthday']);
+			$extend->birthday = $profile['birthyear'] . preg_replace('/[^0-9]*?/', '', $profile['birthday']);
 		}
 
 		// 성별

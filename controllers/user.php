@@ -396,7 +396,7 @@ class User extends Base
 
 		Context::set('password', $password, true);
 //		Context::set('nick_name', $nick_name, true);
-		Context::set('user_name', $_SESSION['sociallogin_access_data']->user_name, true);
+		Context::set('user_name', $_SESSION['sociallogin_access_data']->name, true);
 		Context::set('email_address', $email, true);
 		Context::set('accept_agreement', 'Y', true);
 

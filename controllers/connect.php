@@ -702,8 +702,9 @@ class Connect extends Base
 		else if ($db)
 		{
 			$args = new \stdClass;
-			$args->refresh_token = $tokenData['access'];
-			$args->access_token = $tokenData['refresh'];
+			$args->access_token = $tokenData['access'];
+			// 새로고침 토큰이 새로 발급되지 않았다면 기존 토큰 유지
+			$args->refresh_token = ($tokenData['refresh'] ?? '') ?: $sns_info->refresh_token;
 			$args->service = $oDriver->getService();
 			$args->member_srl = $sns_info->member_srl;
 
