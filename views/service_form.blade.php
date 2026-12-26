@@ -28,6 +28,16 @@
 					@include('_wizard_register')
 				@endif
 
+				@if ($step === 'key' && $service_key === 'google')
+					{{-- 파일은 브라우저에서 읽기만 하므로, 서버로 전송되지 않도록 name을 지정하지 않음 --}}
+					<div class="sla-field">
+						<label for="google_client_json">{{ $lang->google_client_json }} <small>{{ $lang->optional_field }}</small></label>
+						<input type="file" id="google_client_json" class="sla-input" accept=".json,application/json" aria-describedby="google_client_json_help" />
+						<p id="google_client_json_result" class="sla-alert" role="status" data-success="{{ $lang->msg_google_client_json_loaded }}" data-invalid="{{ $lang->msg_google_client_json_invalid }}" hidden></p>
+						<p class="sla-help" id="google_client_json_help">{{ $lang->about_google_client_json }}</p>
+					</div>
+				@endif
+
 				@foreach ($service_fields as $name => $field)
 					@if ($field['step'] === $step)
 						@php

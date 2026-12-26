@@ -78,6 +78,11 @@ document.addEventListener('DOMContentLoaded', function() {
 		checkAppleFile(appleFileCheck);
 	}
 
+	const googleClientJson = document.getElementById('google_client_json');
+	if (googleClientJson) {
+		initGoogleClientJson(googleClientJson);
+	}
+
 	const wizard = root.querySelector('[data-wizard]');
 	if (wizard) {
 		initWizard(wizard, document.getElementById('oidc_discover') ? initOidcForm(wizard) : null);
@@ -195,6 +200,37 @@ document.addEventListener('DOMContentLoaded', function() {
 		}, function() {
 			show('unknown');
 			return false;
+		});
+	}
+
+	/* Google 클라이언트 JSON 파일을 브라우저에서 읽어 키를 자동으로 입력. 파일은 서버로 전송하지 않음 */
+	function initGoogleClientJson(file) {
+		const result = document.getElementById('google_client_json_result');
+
+		file.addEventListener('change', function() {
+			if (!file.files.length) {
+				return;
+			}
+			result.hidden = true;
+			file.files[0].text().then(function(text) {
+				// 데스크톱 앱 등 다른 유형의 클라이언트는 web 항목이 없음
+				const client = JSON.parse(text).web;
+				if (![client.client_id, client.client_secret].every(function(value) { return typeof value === 'string' && value.trim() !== ''; })) {
+					throw new Error('invalid client json');
+				}
+				['client_id', 'client_secret'].forEach(function(name) {
+					const input = document.getElementById(name);
+					input.value = client[name].trim();
+					input.classList.remove('is-invalid');
+				});
+				return true;
+			}).catch(function() {
+				return false;
+			}).then(function(loaded) {
+				result.textContent = loaded ? result.dataset.success : result.dataset.invalid;
+				result.classList.toggle('is-error', !loaded);
+				result.hidden = false;
+			});
 		});
 	}
 
