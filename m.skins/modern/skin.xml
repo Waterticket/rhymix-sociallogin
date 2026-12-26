@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<skin version="0.2">
+	<title xml:lang="ko">소셜로그인 모던 모바일 스킨</title>
+	<description xml:lang="ko">반응형과 다크모드를 지원하는 깔끔한 소셜로그인 스킨입니다. PC용 modern 스킨의 화면을 그대로 사용합니다.</description>
+	<version>1.0.0</version>
+	<date>2026-12-26</date>
+
+	<author>
+		<name xml:lang="ko">Waterticket</name>
+	</author>
+</skin>

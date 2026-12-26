@@ -137,7 +137,7 @@ class Connect extends Base
 
 		// 로그 기록
 		$info = new \stdClass;
-		$info->msg = $msg;
+		$info->msg = $error ?: $msg;
 		$info->type = $type;
 		$info->sns = $service;
 		self::logRecord($this->act, $info);
@@ -309,15 +309,7 @@ class Connect extends Base
 			{
 				$args = new \stdClass;
 				$args->refresh_token = $serviceAccessData->token['refresh'];
-				// 트위터의 경우 access token 자체가 다른방식으로 저장됨.
-				if($oDriver->getService() == 'twitter')
-				{
-					$args->access_token = $oDriver->getTwitterAccessToken();
-				}
-				else
-				{
-					$args->access_token = $serviceAccessData->token['access'];
-				}
+				$args->access_token = $serviceAccessData->token['access'];
 				$args->profile_info = serialize($serviceAccessData->profile['etc']);
 				$args->profile_url = $serviceAccessData->profile['url'];
 				$args->profile_image = $serviceAccessData->profile['profile_image'];
@@ -420,15 +412,7 @@ class Connect extends Base
 
 		$args = new \stdClass;
 		$args->refresh_token = $serviceAccessData->token['refresh'];
-		// 트위터의 경우 access token 자체가 다른방식으로 저장됨.
-		if($oDriver->getService() == 'twitter')
-		{
-			$args->access_token = $oDriver->getTwitterAccessToken();
-		}
-		else
-		{
-			$args->access_token = $serviceAccessData->token['access'];
-		}
+		$args->access_token = $serviceAccessData->token['access'];
 		$args->profile_info = serialize($serviceAccessData->profile['etc']);
 		$args->profile_url = $serviceAccessData->profile['url'];
 		$args->profile_image = $serviceAccessData->profile['profile_image'];
@@ -547,15 +531,7 @@ class Connect extends Base
 			// 로그인시마다 SNS 회원 정보 갱신
 			$args = new \stdClass;
 			$args->refresh_token = $serviceAccessData->token['refresh'];
-			// 트위터의 경우 access token 자체가 다른방식으로 저장됨.
-			if($oDriver->getService() == 'twitter')
-			{
-				$args->access_token = $oDriver->getTwitterAccessToken();
-			}
-			else
-			{
-				$args->access_token = $serviceAccessData->token['access'];
-			}
+			$args->access_token = $serviceAccessData->token['access'];
 			$args->profile_info = serialize($serviceAccessData->profile['etc']);
 			$args->profile_url = $serviceAccessData->profile['url'];
 			$args->profile_image = $serviceAccessData->profile['profile_image'];

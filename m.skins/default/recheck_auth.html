@@ -13,7 +13,7 @@
 				<div id="sns_{$val->service}">
 					<a href="{$val->auth_url}" class="loginBtn">
 						<span class="icon"></span>
-						<span class="buttonText">{ucwords($val->service)} Login</span>
+						<span class="buttonText">{\Rhymix\Modules\Sociallogin\Base::getServiceName($val->service)} Login</span>
 					</a>
 				</div>
 			</li>

@@ -68,6 +68,14 @@ class Base extends \ModuleObject
 	}
 
 	/**
+	 * 화면에 표시할 서비스 이름. 내부 구분값 twitter는 호환을 위해 유지하고 이름만 X로 표시
+	 */
+	public static function getServiceName(string $service): string
+	{
+		return $service === 'twitter' ? 'X' : ucfirst($service);
+	}
+
+	/**
 	 * Get Library for sns
 	 * @param $driver_name
 	 * @return Drivers\Base

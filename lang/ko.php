@@ -40,8 +40,10 @@ $lang->about_sns_default_signup = '기존 로그인에 대한 신규 회원가�
 $lang->delete_member_info = '회원정보 삭제';
 $lang->success_delete_member_info = '회원정보 삭제를 완료하였습니다. 재로그인시 초기화된 계정으로 다시 사용할 수 있습니다.';
 $lang->about_delete_member_info = '이 작업은 로그인한 SNS 계정을 삭제하는 것이 아니라, 사이트에서 그 동안 사용했던 회원정보를 삭제하는 작업입니다.<br/>사이트에서 \'나\'에 대한 모든정보가 삭제되며, 삭제후에는 복구가 불가능합니다. <br/>&nbsp;</br>!또한 이전에 작성했던 글에 대한 수정및 삭제 권한도 삭제됩니다. 삭제후에는 다시 권한을 획득하지못하니, 주의바랍니다.';
-$lang->about_twitter_consumer_key = '<a href="https://developer.twitter.com/">Twitter Developer</a>에서 발급받은 Consumer Key를 입력해주세요.';
-$lang->about_twitter_consumer_secret = '<a href="https://developer.twitter.com/">Twitter Developer</a>에서 발급받은 Consumer Secret를 입력해주세요.';
+$lang->about_twitter_client_id = '<a href="https://console.x.com" target="_blank">X Developer Console</a>의 앱 인증 설정에서 OAuth 2.0을 켜고(앱 유형 : Web App) 발급받은 Client ID를 입력해주세요. 기존 Consumer Key(API Key)와는 다른 값입니다.';
+$lang->about_twitter_client_secret = '<a href="https://console.x.com" target="_blank">X Developer Console</a>에서 발급받은 OAuth 2.0 Client Secret을 입력해주세요. 아래 Callback URL도 앱 설정에 똑같이 등록해야 합니다.';
+$lang->msg_twitter_access_denied = 'X 로그인 동의를 취소했습니다.';
+$lang->msg_twitter_api_error = 'X 로그인 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요. (오류 코드 : %s)';
 $lang->msg_not_confirm_email_sns = '%s 계정에서 이메일 주소를 확인할 수 없습니다. 이 경우 수동으로 이메일 주소를 확인 받아야 로그인을 할 수 있습니다. <br/>입력후에는 인증메일이 발송되며, 메일을 확인해야 로그인에 성공할 수 있습니다.<br/> <br/>첫 로그인에서만 이메일 주소를 확인하며, 다음부터는 확인하지 않습니다.';
 $lang->msg_mail_auth_valid_hour = '발송된 인증메일은 %s시간 동안 유효합니다.';
 $lang->confirm_email_address = '이메일 주소 확인';
@@ -95,11 +97,11 @@ $lang->msg_use_for_phone_auth = '전화번호 인증이 필요합니다. 전화�
 $lang->require_add_info = '필수 추가정보';
 $lang->about_kakao_client_id = '<a href="https://developers.kakao.com" target="_blank">Kakao Developers</a>에서 발급받은 REST API 키를 입력해주세요.';
 $lang->about_kakao_client_secret = '<a href="https://developers.kakao.com" target="_blank">Kakao Developers</a>의 [앱] > [플랫폼 키] > REST API 키 수정 화면에 있는 클라이언트 시크릿을 입력해주세요. 카카오에서 클라이언트 시크릿을 활성화했다면 반드시 입력해야 하며, 사용하지 않으면 비워두세요.';
-$lang->msg_cannot_use_twitter_apple = 'PHP 버전이 낮아 트위터 및 애플 로그인에 필요한 라이브러리를 사용할 수 없습니다. 애플 및 트위터 로그인은 PHP8.3 이상 지원합니다.';
+$lang->msg_cannot_use_twitter_apple = 'PHP 버전이 낮아 애플 로그인에 필요한 라이브러리를 사용할 수 없습니다. 애플 로그인은 PHP8.1 이상 지원합니다.';
 $lang->msg_invalid_sns_account = 'SNS로 로그인한 계정이 기존의 SNS 계정과 일치하지 않습니다.';
 $lang->msg_leave_auth_required = '가입한 SNS 계정으로 인증한 후 탈퇴할 수 있습니다. 인증이 만료되었다면 다시 인증해주세요.';
 $lang->msg_delete_member_forbidden = 'SNS 로그인 회원은 탈퇴할 수 없습니다. 관리자에게 문의해주세요.';
-$lang->php_version_seven_decimal_four = 'PHP8.3 이상';
+$lang->php_version_seven_decimal_four = 'PHP8.1 이상';
 $lang->sns_connect_clear = 'SNS 연결 해제 (SNS : %s)';
 $lang->sns_connect_linkage = 'SNS 연동설정 변경 (SNS : %s, 변경값 : %s)';
 $lang->sns_connect_auth_request = 'SNS 인증 요청 (SNS : %s)';

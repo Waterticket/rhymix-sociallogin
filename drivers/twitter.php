@@ -2,10 +2,11 @@
 
 namespace Rhymix\Modules\Sociallogin\Drivers;
 
-use Abraham\TwitterOAuth\TwitterOAuth;
-
 class Twitter extends Base
 {
+	const TWITTER_AUTHORIZE_URI = 'https://x.com/i/oauth2/authorize';
+	const TWITTER_API_URI = 'https://api.x.com/2/';
+
 	/**
 	 * @brief Auth 로그인 링크를 생성
 	 * @param string $type
@@ -13,19 +14,21 @@ class Twitter extends Base
 	 */
 	public function createAuthUrl(string $type = 'login'): string
 	{
-		$connection = new TwitterOAuth($this->config->twitter_consumer_key, $this->config->twitter_consumer_secret);
+		// PKCE : 원본 값은 세션에만 보관하고 해시만 전송
+		$_SESSION['sociallogin_auth']['code_verifier'] = \Rhymix\Framework\Security::getRandom(64);
 
-		// API 요청 : 요청 토큰
-		$request_token = $connection->oauth('oauth/request_token', array(
-			'oauth_callback' => getNotEncodedFullUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback', 'service', 'twitter')
-		));
+		// 요청 파라미터 (로그인에만 사용하므로 새로고침 토큰을 발급하는 offline.access 권한은 요청하지 않음)
+		$params = [
+			'response_type' => 'code',
+			'client_id'     => $this->config->twitter_client_id ?? '',
+			'redirect_uri'  => getNotEncodedFullUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback', 'service', 'twitter'),
+			'scope'         => 'tweet.read users.read users.email',
+			'state'         => $_SESSION['sociallogin_auth']['state'],
+			'code_challenge'        => rtrim(strtr(base64_encode(hash('sha256', $_SESSION['sociallogin_auth']['code_verifier'], true)), '+/', '-_'), '='),
+			'code_challenge_method' => 'S256',
+		];
 
-		// 세션에 토큰 저장 (인증 단계에서 사용하기 위하여)
-		$_SESSION['sociallogin_auth']['token'] = $request_token['oauth_token'];
-		$_SESSION['sociallogin_auth']['token_secret'] = $request_token['oauth_token_secret'];
-
-		// API 요청 : 요청 토큰으로 인증 URL 생성
-		return $connection->url('oauth/authenticate', array('oauth_token' => $_SESSION['sociallogin_auth']['token']));
+		return self::TWITTER_AUTHORIZE_URI . '?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
 	}
 
 	/**
@@ -34,25 +37,43 @@ class Twitter extends Base
 	 */
 	function authenticate()
 	{
-		// 토큰 세션 체크
-		if (!\Context::get('oauth_verifier') || !$_SESSION['sociallogin_auth']['token'] || !$_SESSION['sociallogin_auth']['token_secret'])
-		{
-			return new \BaseObject(-1, 'msg_invalid_request');
-		}
-
 		// 위변조 체크
-		if (\Context::get('oauth_token') !== $_SESSION['sociallogin_auth']['token'])
+		if (\Context::get('state') !== $_SESSION['sociallogin_auth']['state'])
 		{
 			return new \BaseObject(-1, 'msg_invalid_request');
 		}
 
-		$connection = new TwitterOAuth($this->config->twitter_consumer_key, $this->config->twitter_consumer_secret, $_SESSION['sociallogin_auth']['token'], $_SESSION['sociallogin_auth']['token_secret']);
+		// 사용자가 동의를 취소했거나 X에서 오류를 반환한 경우
+		if ($error = \Context::get('error'))
+		{
+			if ($error === 'access_denied')
+			{
+				return new \BaseObject(-1, lang('sociallogin.msg_twitter_access_denied'));
+			}
+			return new \BaseObject(-1, sprintf(lang('sociallogin.msg_twitter_api_error'), preg_replace('/[^a-zA-Z0-9_]/', '', strval($error))));
+		}
+
+		if (!\Context::get('code') || empty($_SESSION['sociallogin_auth']['code_verifier']))
+		{
+			return new \BaseObject(-1, 'msg_invalid_request');
+		}
 
 		// API 요청 : 엑세스 토큰
-		$token = $connection->oauth('oauth/access_token', array('oauth_verifier' => \Context::get('oauth_verifier')));
+		$token = $this->requestAPI('oauth2/token', [
+			'code'          => \Context::get('code'),
+			'grant_type'    => 'authorization_code',
+			'redirect_uri'  => getNotEncodedFullUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback', 'service', 'twitter'),
+			'code_verifier' => $_SESSION['sociallogin_auth']['code_verifier'],
+		]);
+
+		// 토큰 발급 실패
+		if (empty($token->access_token))
+		{
+			return new \BaseObject(-1, sprintf(lang('sociallogin.msg_twitter_api_error'), preg_replace('/[^a-zA-Z0-9_]/', '', strval($token->error ?? 'token'))));
+		}
 
 		// 토큰 삽입
-		$this->setTwitterAccessToken(array('token' => $token['oauth_token'], 'token_secret' => $token['oauth_token_secret']));
+		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('twitter', 'token', ['access' => $token->access_token, 'refresh' => '']);
 
 		return new \BaseObject();
 	}
@@ -69,24 +90,22 @@ class Twitter extends Base
 			return new \BaseObject(-1, 'msg_errer_api_connect');
 		}
 
-		$connection = new TwitterOAuth($this->config->twitter_consumer_key, $this->config->twitter_consumer_secret, $token['token'], $token['token_secret']);
-
 		// API 요청 : 프로필 (API v2)
-		$profile = $connection->get('users/me', array(
-			'user.fields' => 'confirmed_email,description,entities,profile_image_url,public_metrics',
-		))->data ?? null;
-		if (empty($profile->id))
+		$profile = $this->requestAPI('users/me?user.fields=confirmed_email,description,entities,profile_image_url,public_metrics', [], $token);
+		if (empty($profile->data->id))
 		{
-			return new \BaseObject(-1, 'msg_errer_api_connect');
+			return $this->getErrorOutput($profile);
 		}
+		$profile = $profile->data;
 
 		// 계정 차단 확인
 		if ($this->config->sns_suspended_account == 'Y')
 		{
 			// API 요청 : 사용자 정보
-			if (empty($connection->get('users/' . $profile->id)->data->id))
+			$user = $this->requestAPI('users/' . $profile->id, [], $token);
+			if (empty($user->data->id))
 			{
-				return new \BaseObject(-1, 'msg_sns_suspended_account');
+				return $this->getErrorOutput($user);
 			}
 		}
 
@@ -95,7 +114,7 @@ class Twitter extends Base
 		{
 			if ($this->config->sns_follower_count > ($profile->public_metrics->followers_count ?? 0))
 			{
-				$this->revokeToken();
+				$this->revokeToken($token);
 
 				return new \BaseObject(-1, sprintf(\Context::getLang('msg_not_sns_follower_count'), $this->config->sns_follower_count));
 			}
@@ -111,7 +130,7 @@ class Twitter extends Base
 		$profileValue['sns_id'] = $profile->id;
 		$profileValue['user_name'] = $profile->name;
 		$profileValue['profile_image'] = $profile->profile_image_url ?? '';
-		$profileValue['url'] = 'https://twitter.com/' . $profile->username;
+		$profileValue['url'] = 'https://x.com/' . $profile->username;
 		$profileValue['etc'] = $profile;
 		
 		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('twitter', 'profile', $profileValue);
@@ -124,7 +143,7 @@ class Twitter extends Base
 	 */
 	function checkLinkage()
 	{
-		// 트위터는 연동 가능
+		// X는 연동 가능
 		return new \BaseObject();
 	}
 	
@@ -157,27 +176,18 @@ class Twitter extends Base
 	}
 
 	/**
-	 * @brief 두개의 토큰에 대한 배열 처리 (트위터는 추가 API를 이용하는 과정에서 필수로 데이터를 같이 저장할 필요가 있습니다.)
+	 * @brief 토큰 파기 (SNS 해제 또는 회원 삭제시 실행)
 	 */
-	function setTwitterAccessToken($access_token)
+	function revokeToken(string $access_token = '')
 	{
-		// 배열이 아닌 json 가 삽입 되었을 경우 배열로 변환하여 처리
-		if (!is_array($access_token))
+		// 토큰 체크 (OAuth 1.0a 시절에 JSON으로 저장된 토큰은 파기할 수 없으므로 제외)
+		if (!$access_token || $access_token[0] === '{')
 		{
-			$access_token = json_decode($access_token, true);
+			return;
 		}
-		$accessValue['access'] = $access_token;
 
-		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('twitter', 'token', $accessValue);
-	}
-
-	/**
-	 * @brief 두개의 토큰에 대한 배열 처리
-	 */
-	function getTwitterAccessToken()
-	{
-		// 빼낼 경우 json 로 변환하여 반환
-		return json_encode(\Rhymix\Modules\Sociallogin\Base::getDriverAuthData('twitter')->token['access']);
+		// API 요청 : 토큰 파기
+		$this->requestAPI('oauth2/revoke', ['token' => $access_token, 'token_type_hint' => 'access_token']);
 	}
 
 	function getProfileImage()
@@ -186,9 +196,38 @@ class Twitter extends Base
 		return str_replace('_normal', '', \Rhymix\Modules\Sociallogin\Base::getDriverAuthData('twitter')->profile['profile_image']);
 	}
 
-	// Dummy Method for SocialInserface.
-	function requestAPI($url, $type = array(), $authorization = null, $delete = null)
+	/**
+	 * @brief 사용자 조회 실패 응답을 오류로 변환 (X가 정지되었다고 응답한 경우에만 정지된 계정으로 안내)
+	 */
+	private function getErrorOutput(object $result): \BaseObject
 	{
-		// TODO: Implement requestAPI() method.
+		// 오류는 최상위 또는 errors 배열로 반환됨
+		$error = $result->errors[0] ?? $result;
+		$type = basename(strval($error->type ?? ''));
+		if ($type === 'user-suspended' || stripos(strval($error->detail ?? ''), 'has been suspended') !== false)
+		{
+			return new \BaseObject(-1, 'msg_sns_suspended_account');
+		}
+
+		// 오류 종류가 없으면 상태 코드로, 응답 자체가 없으면 연결 오류로 표시
+		$code = ($type && $type !== 'about:blank') ? $type : ($error->status ?? $result->status ?? 'connection');
+		return new \BaseObject(-1, sprintf(lang('sociallogin.msg_twitter_api_error'), preg_replace('/[^a-zA-Z0-9_-]/', '', strval($code))));
+	}
+
+	/**
+	 * @brief API 요청 (사용자 토큰이 없으면 클라이언트 인증 정보로 요청하며, 실패한 응답의 본문도 반환)
+	 */
+	function requestAPI($url, $post = [], $authorization = null): object
+	{
+		$headers = ['Authorization' => $authorization ? ('Bearer ' . $authorization) : ('Basic ' . base64_encode(($this->config->twitter_client_id ?? '') . ':' . ($this->config->twitter_client_secret ?? '')))];
+		if ($post)
+		{
+			$headers['Content-Type'] = 'application/x-www-form-urlencoded';
+		}
+
+		$response = \Rhymix\Framework\HTTP::request(self::TWITTER_API_URI . $url, $post ? 'POST' : 'GET', $post, $headers, [], ['timeout' => 5]);
+		$result = json_decode(strval($response->getBody()));
+
+		return is_object($result) ? $result : new \stdClass;
 	}
 }

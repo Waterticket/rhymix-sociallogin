@@ -20,7 +20,7 @@ class Admin extends Base
 			executeQuery('sociallogin.deleteLogRecordLess', $args);
 		}
 
-		Context::set('sns_twitter_apple_cond', version_compare(PHP_VERSION, '8.3.0', '>='));
+		Context::set('sns_twitter_apple_cond', version_compare(PHP_VERSION, '8.1.0', '>='));
 
 		$this->setTemplatePath($this->module_path . 'views');
 		Context::loadFile([$this->module_path . 'views/js/sociallogin_admin.js', 'body']);
@@ -132,8 +132,8 @@ class Admin extends Base
 		$args = Context::getRequestVars();
 
 		$config_names = array(
-			'twitter_consumer_key',
-			'twitter_consumer_secret',
+			'twitter_client_id',
+			'twitter_client_secret',
 			'google_client_id',
 			'google_client_secret',
 			'naver_client_id',

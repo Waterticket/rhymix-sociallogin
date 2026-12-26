@@ -16,7 +16,7 @@
 		<tr loop="$sns_list => $no,$val">
 			<td class="nowr">{$no}</td>
 			<td class="nowr"><a href="{getUrl('', 'module', 'admin', 'act', 'dispSocialloginAdminSnsList', 'member_srl', $val->member_srl)}">{$val->nick_name}</a></td>
-			<td class="nowr"><a href="{getUrl('', 'module', 'admin', 'act', 'dispSocialloginAdminSnsList', 'service', $val->service)}">{$val->service}</a></td>
+			<td class="nowr"><a href="{getUrl('', 'module', 'admin', 'act', 'dispSocialloginAdminSnsList', 'service', $val->service)}">{\Rhymix\Modules\Sociallogin\Base::getServiceName($val->service)}</a></td>
 			<td class="nowr"><a href="{$val->profile_url}">{$val->name}</a></td>
 			<td class="nowr">{zdate($val->regdate,"Y-m-d")}</td>
 		</tr>

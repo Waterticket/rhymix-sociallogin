@@ -8,8 +8,7 @@
 		{ "name": "Rhymix Developers and Contributors", "email": "devops@rhymix.org" }
 	],
 	"require": {
-		"php": ">=8.3",
-		"abraham/twitteroauth": "9.*",
+		"php": ">=8.1",
 		"guzzlehttp/guzzle": "^7.19.1",
 		"patrickbussmann/oauth2-apple": "0.5.*"
 	}

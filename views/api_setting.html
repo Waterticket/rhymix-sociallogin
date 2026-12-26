@@ -91,24 +91,21 @@
 		</div>
 	</section>
 	<section class="section">
-		<h1>Twitter API / {$lang->php_version_seven_decimal_four}</h1>
+		<h1>X API</h1>
 		<div class="x_control-group">
-			<label class="x_control-label" for="twitter_consumer_key">Consumer Key</label>
+			<label class="x_control-label" for="twitter_client_id">Client ID</label>
 			<div class="x_controls">
-				<input type="text" name="twitter_consumer_key" id="twitter_consumer_key" value="{$config->twitter_consumer_key}" disabled="disabled"|cond="!$sns_twitter_apple_cond" />
-				<a href="#twitter_consumer_key_help" class="x_icon-question-sign" data-toggle>{$lang->help}</a>
-				<p id="twitter_consumer_key_help" class="x_help-block" hidden>{$lang->about_twitter_consumer_key}</p>
+				<input type="text" name="twitter_client_id" id="twitter_client_id" value="{$config->twitter_client_id ?? ''}" />
+				<a href="#twitter_client_id_help" class="x_icon-question-sign" data-toggle>{$lang->help}</a>
+				<p id="twitter_client_id_help" class="x_help-block" hidden>{$lang->about_twitter_client_id}</p>
 			</div>
 		</div>
 		<div class="x_control-group">
-			<label class="x_control-label" for="twitter_consumer_secret">Consumer Secret</label>
+			<label class="x_control-label" for="twitter_client_secret">Client Secret</label>
 			<div class="x_controls">
-				<input type="text" name="twitter_consumer_secret" id="twitter_consumer_secret" value="{$config->twitter_consumer_secret}" disabled="disabled"|cond="!$sns_twitter_apple_cond" />
-				<a href="#twitter_consumer_secret_help" class="x_icon-question-sign" data-toggle>{$lang->help}</a>
-				<p id="twitter_consumer_secret_help" class="x_help-block" hidden>{$lang->about_twitter_consumer_secret}</p>
-				<!--@if(!$sns_twitter_apple_cond)-->
-				<p class="x_help-block"><span class="x_label x_label-important">{$lang->ncenterlite_warning}</span> {$lang->msg_cannot_use_twitter_apple}</p>
-				<!--@end-->
+				<input type="text" name="twitter_client_secret" id="twitter_client_secret" value="{$config->twitter_client_secret ?? ''}" />
+				<a href="#twitter_client_secret_help" class="x_icon-question-sign" data-toggle>{$lang->help}</a>
+				<p id="twitter_client_secret_help" class="x_help-block" hidden>{$lang->about_twitter_client_secret}</p>
 			</div>
 		</div>
 		<div class="x_control-group">

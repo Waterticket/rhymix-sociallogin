@@ -18,7 +18,7 @@
 			<label class="x_control-label">{$lang->sns_services}</label>
 			<div class="x_controls">
 				<label loop="$default_services => $key, $val" class="x_inline" for="sns_services_{$key}">
-					<input type="checkbox" name="sns_services[]" id="sns_services_{$key}" value="{$val}" checked="checked"|cond="in_array($val,$config->sns_services)" disabled="disabled"|cond="$val == 'twitter' && !$sns_twitter_apple_cond" /> {ucwords($val)}
+					<input type="checkbox" name="sns_services[]" id="sns_services_{$key}" value="{$val}" checked="checked"|cond="in_array($val,$config->sns_services)" disabled="disabled"|cond="$val == 'apple' && !$sns_twitter_apple_cond" /> {\Rhymix\Modules\Sociallogin\Base::getServiceName($val)}
 				</label>
 				<a href="#sns_services_help" class="x_icon-question-sign" data-toggle>{$lang->help}</a>
 				<p id="sns_services_help" class="x_help-block" hidden>{$lang->about_sns_services}</p>

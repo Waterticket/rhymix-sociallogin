@@ -30,7 +30,7 @@
 	<tbody>
 		<tr loop="$sns_services=> $key, $val">
 			<td>
-				<div class="sns_icon {$val->service}">{ucwords($val->service)}</div>
+				<div class="sns_icon {$val->service}">{\Rhymix\Modules\Sociallogin\Base::getServiceName($val->service)}</div>
 			</td>
 			<td>{$val->sns_status}</td>
 			<td>

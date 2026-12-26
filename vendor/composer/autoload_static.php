@@ -37,14 +37,6 @@ class ComposerStaticInit8eab0d6f2026eb98d605911c3fac5520
         array (
             'Firebase\\JWT\\' => 13,
         ),
-        'C' =>
-        array (
-            'Composer\\CaBundle\\' => 18,
-        ),
-        'A' =>
-        array (
-            'Abraham\\TwitterOAuth\\' => 21,
-        ),
     );
 
     public static $prefixDirsPsr4 = array (
@@ -81,14 +73,6 @@ class ComposerStaticInit8eab0d6f2026eb98d605911c3fac5520
         'Firebase\\JWT\\' =>
         array (
             0 => __DIR__ . '/..' . '/firebase/php-jwt/src',
-        ),
-        'Composer\\CaBundle\\' =>
-        array (
-            0 => __DIR__ . '/..' . '/composer/ca-bundle/src',
-        ),
-        'Abraham\\TwitterOAuth\\' =>
-        array (
-            0 => __DIR__ . '/..' . '/abraham/twitteroauth/src',
         ),
     );
 

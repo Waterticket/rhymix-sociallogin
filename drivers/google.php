@@ -136,7 +136,7 @@ class Google extends Base
 
 		// API 요청 : 토큰 새로고침
 		$token = $this->requestAPI('token', array(
-			'refresh_token' => \Rhymix\Modules\Sociallogin\Base::getDriverAuthData('google')->token['refresh'],
+			'refresh_token' => $refresh_token,
 			'grant_type'    => 'refresh_token',
 			'client_id'     => $this->config->google_client_id,
 			'client_secret' => $this->config->google_client_secret,
@@ -144,7 +144,7 @@ class Google extends Base
 
 		// 새로고침 된 토큰 삽입
 		$returnTokenData = [];
-		$returnTokenData['access'] = $token['access_token'];
+		$returnTokenData['access'] = $token['access_token'] ?? '';
 
 		return $returnTokenData;
 	}

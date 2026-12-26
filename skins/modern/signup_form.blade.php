@@ -1,0 +1,42 @@
+@load('../../../member/tpl/js/signup_check.js')
+@include('_header')
+
+<header class="sl-header">
+	<h1>{{ $lang->add_info_title }}</h1>
+</header>
+@include('_message')
+
+<form id="fo_insert_member" action="./" method="post" enctype="multipart/form-data">
+	@csrf
+	<input type="hidden" name="module" value="sociallogin" />
+	<input type="hidden" name="act" value="procSocialloginMemberSignup" />
+	<input type="hidden" name="mid" value="{{ $mid }}" />
+	<input type="hidden" name="error_return_url" value="{{ getRequestUriByServerEnviroment() }}" />
+	<input type="hidden" name="xe_validator_id" value="modules/sociallogin/signup" />
+	@if ($identifierForm->show)
+		<div class="sl-field">
+			<label for="{{ $identifierForm->name }}" class="sl-label"><em>*</em> {{ $identifierForm->title }}</label>
+			<div class="sl-control">
+				<input type="{{ $identifierForm->name === 'email_address' ? 'email' : 'text' }}" name="{{ $identifierForm->name }}" id="{{ $identifierForm->name }}" value="" required />
+				@if ($identifierForm->name === 'email_address' && $email_confirmation_required === 'Y')
+					<p class="help-block">{{ $lang->msg_email_confirmation_required }}</p>
+				@endif
+			</div>
+		</div>
+	@endif
+	@foreach ($formTags as $formTag)
+		@include('_field')
+	@endforeach
+	@if (!empty($captcha) && $captcha->isTargetAction('signup'))
+		<div class="sl-field">
+			<div class="sl-label">{{ $lang->captcha }}</div>
+			<div class="sl-control">{!! $captcha !!}</div>
+		</div>
+	@endif
+	<div class="sl-actions">
+		<a href="{{ getUrl('act', '', 'member_srl', '') }}" class="sl-btn">{{ $lang->cmd_cancel }}</a>
+		<button type="submit" class="sl-btn sl-btn-primary">{{ $lang->cmd_registration }}</button>
+	</div>
+</form>
+
+@include('_footer')
