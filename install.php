@@ -62,7 +62,7 @@ class Install extends Base
 				return true;
 			}
 		}
-		return count(self::_getTablesToWiden()) > 0;
+		return count(self::_getTablesToWiden()) > 0 || !Models\LogCleaner::isSynced();
 	}
 
 	public function moduleUpdate()
@@ -91,11 +91,15 @@ class Install extends Base
 			}
 		}
 
+		Models\LogCleaner::sync();
+
 		return new \BaseObject(0, 'success_updated');
 	}
 
 	public function moduleUninstall()
 	{
+		\Rhymix\Framework\Queue::cancelScheduledTask(Models\LogCleaner::getTaskSrl());
+
 		$oModuleModel = getModel('module');
 		$oModuleController = getController('module');
 

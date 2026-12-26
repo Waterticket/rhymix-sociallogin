@@ -9,6 +9,7 @@ $lang->msg_not_exist_data = '데이터가 존재하지 않습니다.';
 $lang->msg_not_exist_type = '타입이 지정되지 않았습니다.';
 $lang->delete_auto_log_record = '인증 기록 자동삭제';
 $lang->about_delete_auto_log_record = '해당일 이전의 인증 기록은 자동삭제됩니다. (단, 0일이면 자동삭제를 하지않습니다.)<br>지정하지 않으면 로그가 많이 쌓여서 DB에 부담을 줄 수 있으니, 가능하다면 30일 이하로 설정하시는 것이 좋습니다.';
+$lang->msg_queue_recommended = '라이믹스 비동기 작업(큐)이 꺼져 있어 관리자가 소셜 로그인 관리 페이지에 접속할 때만 인증 기록이 자동삭제됩니다. 매일 자동으로 삭제되도록 <a href="%s">비동기 작업</a>을 켜는 것을 권장합니다.';
 $lang->all_delete_log_record = '모든 인증 기록 삭제';
 $lang->record_day = '기록일';
 $lang->about_google_client_id = '<a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener noreferrer">Google Cloud 콘솔</a>에서 발급받은 클라이언트 ID를 입력해주세요.';

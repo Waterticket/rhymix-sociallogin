@@ -7,6 +7,7 @@ use FileHandler;
 use Rhymix\Framework\DB;
 use Rhymix\Framework\Exception;
 use Rhymix\Modules\Sociallogin\Base;
+use Rhymix\Modules\Sociallogin\Models\LogCleaner;
 use Rhymix\Modules\Sociallogin\Models\OidcProvider;
 use Rhymix\Modules\Sociallogin\Models\Service;
 
@@ -18,11 +19,10 @@ class Admin extends Base
 		// 마이그레이션 탭은 가져올 소셜XE 테이블이 있을 때만 표시
 		Context::set('exists_socialxe', DB::getInstance()->isTableExists('socialxe'));
 
-		if ($this->module_config->delete_auto_log_record)
+		// 라이믹스 큐로 자동삭제할 수 없는 경우에만 관리자 페이지에 접속할 때 삭제
+		if (!LogCleaner::isNeeded() || !LogCleaner::isSynced())
 		{
-			$args = new \stdClass;
-			$args->regdate_less = date('YmdHis', strtotime(sprintf('-%d day', $this->module_config->delete_auto_log_record)));
-			executeQuery('sociallogin.deleteLogRecordLess', $args);
+			LogCleaner::run();
 		}
 
 		$this->setTemplatePath($this->module_path . 'views');
@@ -574,6 +574,7 @@ class Admin extends Base
 		}
 
 		getController('module')->insertModuleConfig('sociallogin', $config);
+		LogCleaner::sync();
 
 		$this->setMessage('success_updated');
 

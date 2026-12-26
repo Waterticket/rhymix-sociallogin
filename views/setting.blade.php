@@ -17,6 +17,9 @@
 						</div>
 						<span class="sla-number"><input type="number" min="0" name="delete_auto_log_record" id="delete_auto_log_record" class="sla-input" value="{{ $config->delete_auto_log_record ?: 0 }}" aria-describedby="delete_auto_log_record_help" /> {{ $lang->unit_day }}</span>
 					</div>
+					@if (!config('queue.enabled'))
+						<p class="sla-notice">{!! sprintf($lang->msg_queue_recommended, getUrl('', 'module', 'admin', 'act', 'dispAdminConfigQueue')) !!}</p>
+					@endif
 					@include('_switch_field', ['name' => 'sns_profile', 'title' => $lang->sns_profile, 'description' => $lang->about_sns_profile, 'value' => $config->sns_profile ?? ''])
 					@include('_switch_field', ['name' => 'sns_manage', 'title' => $lang->sns_manage, 'description' => $lang->about_sns_manage, 'value' => $config->sns_manage ?? ''])
 				</section>
