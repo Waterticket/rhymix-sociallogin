@@ -55,7 +55,7 @@ class Connect extends Base
 		}
 
 		// 인증 세션 체크
-		if (!$_SESSION['sociallogin_auth']['state'])
+		if (empty($_SESSION['sociallogin_auth']['state']))
 		{
 			throw new InvalidRequest;
 		}
@@ -78,7 +78,8 @@ class Connect extends Base
 			return;
 		}
 
-		$_SESSION['sociallogin_current']['mid'] = $_SESSION['sociallogin_auth']['mid'];
+		// 가입이나 연결을 마치면 세션에서 지워지므로 이동할 주소에 사용할 값을 따로 보관
+		$mid = $_SESSION['sociallogin_current']['mid'] = $_SESSION['sociallogin_auth']['mid'];
 		$redirect_url = $_SESSION['sociallogin_auth']['redirect'];
 		$redirect_url = $redirect_url ? Context::getRequestUri() . '?' . $redirect_url : Context::getRequestUri();
 
@@ -92,6 +93,7 @@ class Connect extends Base
 		{
 			$error = null;
 		}
+		$msg = null;
 
 		// 인증 세션 제거
 		unset($_SESSION['sociallogin_auth']);
@@ -130,14 +132,14 @@ class Connect extends Base
 					}
 					break;
 				case 'login':
+					// 로그인 후 페이지 이동 (회원 설정 참조). 가입하면 세션에서 mid가 지워지므로 먼저 계산
+					$redirect_url = self::getAfterLoginUrl();
+
 					$output = $this->loginSns($oDriver);
 					if (!$output->toBool())
 					{
 						$error = $output->getMessage();
 					}
-
-					// 로그인 후 페이지 이동 (회원 설정 참조)
-					$redirect_url = self::getAfterLoginUrl();
 					break;
 				case 'recheck':
 					$recheckBool = $this->reCheckSns($oDriver, $type);
@@ -146,11 +148,12 @@ class Connect extends Base
 						$error = lang('sociallogin.msg_invalid_sns_account');
 					}
 
-					if($_SESSION['sociallogin_target'] === 'dispMemberModifyPassword')
+					$target = $_SESSION['sociallogin_target'] ?? '';
+					if($target === 'dispMemberModifyPassword')
 					{
 						$redirect_url = getNotEncodedUrl('', 'mid', 'member', 'act', 'dispSocialloginMemberModifyPassword');
 					}
-					elseif($_SESSION['sociallogin_target'] === 'dispMemberLeave')
+					elseif($target === 'dispMemberLeave')
 					{
 						// 탈퇴는 가입할 때 사용한 SNS로 인증한 경우에만 허용
 						if($recheckBool && in_array($service, array_column(UserModel::getSignupSnsList($this->user->member_srl), 'service'), true))
@@ -165,7 +168,7 @@ class Connect extends Base
 					}
 					else
 					{
-						$redirect_url = getNotEncodedUrl('', 'mid', 'member', 'act', $_SESSION['sociallogin_target']);
+						$redirect_url = getNotEncodedUrl('', 'mid', 'member', 'act', $target);
 					}
 
 					break;
@@ -195,7 +198,7 @@ class Connect extends Base
 
 		if ($type == 'register')
 		{
-			$this->setRedirectUrl(getNotEncodedUrl('', 'mid', $_SESSION['sociallogin_current']['mid'], 'act', 'dispSocialloginSnsManage'));
+			$this->setRedirectUrl(getNotEncodedUrl('', 'mid', $mid, 'act', 'dispSocialloginSnsManage'));
 		}
 		elseif ($type == 'recheck')
 		{
@@ -279,7 +282,7 @@ class Connect extends Base
 	{
 		if (!$member_srl)
 		{
-			$member_srl = Context::get('logged_info')->member_srl;
+			$member_srl = Context::get('logged_info')->member_srl ?? null;
 		}
 		$config = self::getConfig();
 		if ($config->sns_login != 'Y' && !$member_srl)
@@ -306,7 +309,7 @@ class Connect extends Base
 		$oMemberModel = memberModel::getInstance();
 
 		// 중복 이메일 계정이 있으면 소셜로그인 중단.
-		if (!$member_srl && ($email = $serviceAccessData->profile['email_address']) && !$_SESSION['sociallogin_confirm_email'])
+		if (!$member_srl && ($email = $serviceAccessData->profile['email_address']) && empty($_SESSION['sociallogin_confirm_email']))
 		{
 			if ($member_srl = $oMemberModel->getMemberSrlByEmailAddress($email))
 			{
@@ -563,7 +566,7 @@ class Connect extends Base
 
 		self::clearSession();
 		// 가입 완료 후 메세지 출력 (메일 인증 메세지)
-		if ($return_output)
+		if (isset($return_output))
 		{
 			return $return_output;
 		}
@@ -648,7 +651,7 @@ class Connect extends Base
 		if (($sns_info = UserModel::getMemberSnsById($serviceAccessData->profile['sns_id'], $service)) && $sns_info->member_srl)
 		{
 			// 탈퇴한 회원이면 삭제후 등록 시도
-			if (!($member_info = MemberModel::getMemberInfoByMemberSrl($sns_info->member_srl)) || !$member_info->member_srl)
+			if (!($member_info = MemberModel::getMemberInfoByMemberSrl($sns_info->member_srl)) || empty($member_info->member_srl))
 			{
 				$args = new \stdClass;
 				$args->member_srl = $sns_info->member_srl;
@@ -819,7 +822,7 @@ class Connect extends Base
 		unset($args->user_id);
 
 		// 원래 설정한 비밀번호가 없을 경우 또는 회원가입창으로 넘어가서 정보를 입력 한 경우 해당 password을 새롭게 생성
-		if(!$args->password || !$args->password2)
+		if(empty($args->password) || empty($args->password2))
 		{
 			$args->password = $args->password2 = \Rhymix\Framework\Password::getRandomPassword(13);
 		}
@@ -842,7 +845,7 @@ class Connect extends Base
 		{
 			$return_object = new \stdClass();
 			$return_object->nick_name = $_SESSION['tmp_sociallogin_input_add_info']['nick_name'];
-			$return_object->email_address = $_SESSION['tmp_sociallogin_input_add_info']['email_address'];
+			$return_object->email_address = $_SESSION['tmp_sociallogin_input_add_info']['email_address'] ?? null;
 
 			return $return_object;
 		}

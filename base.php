@@ -147,7 +147,7 @@ class Base extends \ModuleObject
 		}
 		else if ($type == 'profile')
 		{
-			$_SESSION['sociallogin_driver_auth'][$service]->profile = $value;
+			$_SESSION['sociallogin_driver_auth'][$service]->profile = $value + ['email_address' => null, 'nick_name' => null, 'profile_image' => null, 'url' => null]; // 서비스가 제공하지 않은 항목은 null
 		}
 		else
 		{
@@ -229,7 +229,7 @@ class Base extends \ModuleObject
 			case 'delete_member' :
 				$args->category = 'delete_member';
 
-				if ($info->nick_name)
+				if (!empty($info->nick_name))
 				{
 					$args->content = sprintf(lang('sns_connect_delete_member'), $info->member_srl, $info->nick_name, $info->service_id);
 				}
@@ -241,7 +241,7 @@ class Base extends \ModuleObject
 				break;
 		}
 
-		if (!$args->category)
+		if (empty($args->category))
 		{
 			$args->category = 'unknown';
 			$args->content = sprintf('%s (act : %s)', Context::getLang('unknown'), $act);
@@ -249,7 +249,7 @@ class Base extends \ModuleObject
 
 		$args->act = $act;
 		$args->micro_time = microtime(true);
-		$args->member_srl = Context::get('logged_info')->member_srl;
+		$args->member_srl = Context::get('logged_info')->member_srl ?? null;
 
 		executeQuery('sociallogin.insertLogRecord', $args);
 	}

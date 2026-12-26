@@ -100,14 +100,11 @@ class Install extends Base
 	{
 		\Rhymix\Framework\Queue::cancelScheduledTask(Models\LogCleaner::getTaskSrl());
 
-		$oModuleModel = getModel('module');
-		$oModuleController = getController('module');
-
-		foreach ($this->_triggers as $trigger)
+		foreach (array_merge(self::$_insert_triggers, self::$_delete_triggers) as $trigger)
 		{
-			if ($oModuleModel->getTrigger($trigger[0], $trigger[1], $trigger[2], $trigger[3], $trigger[4]))
+			if (ModuleModel::getTrigger($trigger[0], $this->module, $trigger[2], $trigger[3], $trigger[1]))
 			{
-				$oModuleController->deleteTrigger($trigger[0], $trigger[1], $trigger[2], $trigger[3], $trigger[4]);
+				ModuleController::getInstance()->deleteTrigger($trigger[0], $this->module, $trigger[2], $trigger[3], $trigger[1]);
 			}
 		}
 

@@ -99,7 +99,7 @@ class Naver extends Base
 		$profile = $this->requestAPI('https://openapi.naver.com/v1/nid/me', array(), $serviceAccessData->token['access']);
 
 		// 프로필 데이터가 없다면 오류
-		if (!($profile = $profile['response']) || empty($profile))
+		if (!($profile = $profile['response'] ?? null))
 		{
 			return new \BaseObject(-1, 'msg_errer_api_connect');
 		}
@@ -176,7 +176,7 @@ class Naver extends Base
 		// 새로고침 된 토큰 삽입
 		$returnTokenData = [];
 		
-		$returnTokenData['access'] = $token['access_token'];
+		$returnTokenData['access'] = $token['access_token'] ?? '';
 		$returnTokenData['refresh'] = $refresh_token;
 		return $returnTokenData;
 	}
@@ -189,10 +189,10 @@ class Naver extends Base
 		// 프로필 체크
 		if (!$profile = \Rhymix\Modules\Sociallogin\Base::getDriverAuthData('naver')->profile['etc'])
 		{
-			return new \stdClass;
+			return parent::getProfileExtend();
 		}
 
-		$extend = new \stdClass;
+		$extend = parent::getProfileExtend();
 
 		// 생일 (출생연도가 제공되지 않으면 정확한 날짜를 알 수 없으므로 입력하지 않음)
 		if (!empty($profile['birthyear']) && !empty($profile['birthday']))

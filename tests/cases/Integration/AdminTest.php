@@ -1,0 +1,281 @@
+<?php
+
+namespace Rhymix\Modules\Sociallogin\Tests\Cases\Integration;
+
+use Rhymix\Framework\DB;
+use Rhymix\Modules\Sociallogin\Base;
+use Rhymix\Modules\Sociallogin\Models\OidcProvider;
+use Rhymix\Modules\Sociallogin\Models\Service;
+use Rhymix\Modules\Sociallogin\Tests\Lib\Fixture;
+use Rhymix\Modules\Sociallogin\Tests\Lib\Idp;
+use Rhymix\Modules\Sociallogin\Tests\Lib\MockHttp;
+use Rhymix\Modules\Sociallogin\Tests\Lib\TestCase;
+
+/**
+ * 관리자 화면의 설정 저장, 연결 테스트, 데이터 정리
+ */
+class AdminTest extends TestCase
+{
+	protected const APPLE_DIR = \RX_BASEDIR . 'files/social/apple/';
+
+	public function setUp(): void
+	{
+		parent::setUp();
+		Fixture::loginAdmin();
+	}
+
+	public function tearDown(): void
+	{
+		foreach (array_merge(glob(self::APPLE_DIR . '*') ?: [], glob(\RX_BASEDIR . 'files/env/social_login/*') ?: []) as $file)
+		{
+			unlink($file);
+		}
+		parent::tearDown();
+	}
+
+	protected function _call(string $act, array $vars = [])
+	{
+		return Fixture::call('Admin', $act, $vars);
+	}
+
+	protected function _oidcInput(array $values = []): array
+	{
+		return $values + ['service' => 'oidc_new', 'is_new' => 'Y', 'name' => '회사', 'issuer' => Idp::ISSUER, 'client_id' => 'c', 'client_secret' => 'top-secret', 'use_pkce' => 'Y', 'icon_type' => 'upload'];
+	}
+
+	// ---- 서비스 저장 ----
+
+	public function testAddServiceStaysDisabled(): void
+	{
+		Fixture::config(['sns_services' => ['kakao'], 'google_client_id' => '', 'google_client_secret' => '']);
+		$this->rejects(fn() => $this->_call('procSocialloginAdminSaveService', ['service' => 'google', 'is_new' => 'Y', 'client_id' => 'new-id', 'client_secret' => ' ']), null, '시크릿 누락');
+		$this->same('', Fixture::savedConfig()->google_client_id, '일부만 저장하지 않는다');
+
+		$this->_call('procSocialloginAdminSaveService', ['service' => 'google', 'is_new' => 'Y', 'client_id' => ' new-id ', 'client_secret' => 'new-secret']);
+		$config = Fixture::savedConfig();
+		$this->same(['new-id', 'new-secret', ['kakao'], 'kakao-id'], [$config->google_client_id, $config->google_client_secret, $config->sns_services, $config->kakao_client_id], '꺼진 상태로 추가하고 다른 서비스는 유지한다');
+		$this->same(null, \Context::get('client_secret') ?: null, '시크릿이 요청 값에 남아 화면에 노출되지 않는다');
+	}
+
+	public function testSaveServiceRejectsInvalidRequests(): void
+	{
+		foreach ([
+			'이미 추가한 서비스' => ['service' => 'google', 'is_new' => 'Y'],
+			'지원하지 않는 서비스' => ['service' => 'facebook'],
+			'추가하지 않은 서비스 수정' => ['service' => 'oidc_none'],
+			'서비스 없음' => [],
+		] as $label => $vars)
+		{
+			$this->rejects(fn() => $this->_call('procSocialloginAdminSaveService', $vars + ['client_id' => 'x', 'client_secret' => 'x']), null, $label);
+		}
+		$this->same('google-id', Fixture::savedConfig()->google_client_id);
+	}
+
+	public function testSaveOidcProvider(): void
+	{
+		Idp::mock();
+		$this->_call('procSocialloginAdminSaveService', $this->_oidcInput());
+		$provider = (object)Fixture::savedConfig()->oidc_providers['oidc_new'];
+		$this->ok(!str_contains(serialize(Fixture::savedConfig()), 'top-secret'), '시크릿을 암호화하여 저장한다');
+		$this->same('top-secret', OidcProvider::getClientSecret($provider));
+		$this->ok(isset(Fixture::savedConfig()->oidc_providers['oidc']), '다른 제공자를 유지한다');
+
+		// 주소가 그대로이면 제공자에 장애가 있어도 다른 설정을 바꿀 수 있다
+		\Rhymix\Framework\Cache::clearAll();
+		MockHttp::on('GET', Idp::ISSUER . '/.well-known/openid-configuration', null);
+		$this->_call('procSocialloginAdminSaveService', $this->_oidcInput(['is_new' => '', 'name' => '새 이름', 'client_secret' => '']));
+		$provider = (object)Fixture::savedConfig()->oidc_providers['oidc_new'];
+		$this->same(['새 이름', 'top-secret'], [$provider->name, OidcProvider::getClientSecret($provider)], '비워 둔 시크릿은 유지한다');
+
+		$this->rejects(fn() => $this->_call('procSocialloginAdminSaveService', $this->_oidcInput(['service' => 'oidc_x'])), 'msg_oidc_discovery_failed', '연결할 수 없는 새 제공자');
+	}
+
+	public function testOidcRequiredFields(): void
+	{
+		Idp::mock();
+		foreach (['issuer' => '', 'client_id' => '', 'client_secret' => '', 'icon_type' => 'x', 'icon_url' => '/files/icon.png'] as $name => $value)
+		{
+			$this->rejects(fn() => $this->_call('procSocialloginAdminSaveService', $this->_oidcInput([$name => $value])), null, "{$name}={$value}");
+		}
+		$this->ok(!isset(Fixture::savedConfig()->oidc_providers['oidc_new']), '저장하지 않는다');
+	}
+
+	/** 삭제한 제공자의 키를 다시 쓰면 기존 회원의 연결이 새 제공자의 다른 사람과 일치할 수 있다. */
+	public function testDeletedOidcKeyIsNotReused(): void
+	{
+		Idp::mock();
+		Fixture::link(Fixture::member(), 'oidc_new', 'user-1');
+		$this->rejects(fn() => $this->_call('procSocialloginAdminSaveService', $this->_oidcInput()), 'msg_service_already_added', '회원이 연결된 키');
+		DB::getInstance()->query('DELETE FROM `sociallogin`');
+		$this->rejects(fn() => $this->_call('procSocialloginAdminSaveService', $this->_oidcInput()), 'msg_service_already_added', '예전에 사용한 키');
+
+		$key = Service::getNewOidcKey();
+		$this->ok(OidcProvider::isValidKey($key) && $key !== 'oidc_new', $key);
+		$this->same($key, Service::getNewOidcKey(), '새로고침해도 안내한 Redirect URI가 바뀌지 않는다');
+	}
+
+	public function testDeleteService(): void
+	{
+		$member_srl = Fixture::member();
+		Fixture::link($member_srl, 'google', 'google-1');
+		$this->_call('procSocialloginAdminDeleteService', ['service' => 'google']);
+		$this->_call('procSocialloginAdminDeleteService', ['service' => 'oidc']);
+		$config = Fixture::savedConfig();
+		$this->same(['', [], ['twitter', 'naver', 'kakao', 'apple']], [$config->google_client_secret, $config->oidc_providers, $config->sns_services]);
+		$this->same(1, Fixture::count('sociallogin'), '회원의 연결 정보는 지우지 않는다');
+		$this->rejects(fn() => $this->_call('procSocialloginAdminDeleteService', ['service' => 'google']), null, '이미 삭제한 서비스');
+	}
+
+	public function testServiceUsage(): void
+	{
+		Fixture::config(['sns_services' => ['google'], 'naver_client_secret' => '']);
+		$save = fn($listed, $services) => $this->_call('procSocialloginAdminSaveServiceUsage', ['listed_services' => $listed, 'services' => $services]);
+		$save(['google', 'kakao'], ['kakao' => 'Y']);
+		$this->same(['kakao'], Fixture::savedConfig()->sns_services);
+		$this->rejects(fn() => $save(['google', 'naver'], ['google' => 'Y', 'naver' => 'Y']), null, '키가 없는 서비스');
+		$this->rejects(fn() => $save(['google', 'oidc_none'], ['google' => 'Y']), null, '그 사이에 삭제한 서비스');
+		$this->rejects(fn() => $save('google', []), null, '잘못된 형식');
+		$this->rejects(fn() => $this->_call('procSocialloginAdminToggleService', ['service' => 'naver', 'enabled' => 'Y']), 'msg_service_not_configured');
+		$this->same(['kakao'], Fixture::savedConfig()->sns_services, '실패하면 하나도 저장하지 않는다');
+		$this->_call('procSocialloginAdminToggleService', ['service' => 'google', 'enabled' => 'Y']);
+		$this->same(['google', 'kakao'], Fixture::savedConfig()->sns_services);
+	}
+
+	public function testPrivacyPolicyUrl(): void
+	{
+		$save = fn(string $url) => $this->_call('procSocialloginAdminSetting', array_diff_key(Fixture::CONFIG, ['sns_services' => 1]) + ['privacy_policy_url' => $url, 'verify_unverified_email' => 'Y', 'layout_srl' => 0, 'mlayout_srl' => 0, 'default_login' => 'Y', 'store_token' => 'N']);
+		foreach (['javascript:alert(1)', '//evil.test', '/a"onclick="x', 'privacy', "/a\nb"] as $url)
+		{
+			$this->rejects(fn() => $save($url), 'msg_invalid_privacy_policy_url', json_encode($url));
+		}
+		foreach (['', '/privacy', 'https://a.test/privacy'] as $url)
+		{
+			$save($url);
+			$this->same([$url, 'N'], [Fixture::savedConfig()->privacy_policy_url, Fixture::savedConfig()->verify_unverified_email], '회원 모듈의 메일 인증이 꺼져 있으면 이메일 확인을 켤 수 없다');
+		}
+		// 코어는 비워 둔 항목을 요청에 포함하지 않는다
+		$this->_call('procSocialloginAdminSetting');
+		$this->same(['', 'N'], [Fixture::savedConfig()->privacy_policy_url, Fixture::savedConfig()->verify_unverified_email], '모두 비우고 저장');
+		$this->same(['google-secret', Fixture::CONFIG['sns_services']], [Fixture::savedConfig()->google_client_secret, Fixture::savedConfig()->sns_services], '서비스 설정은 유지한다');
+	}
+
+	// ---- 연결 테스트 ----
+
+	/** 연결 테스트는 관리자 계정이나 회원 정보에 아무 영향도 주지 않아야 한다. */
+	public function testConnectionTestChangesNothing(): void
+	{
+		Fixture::config(['sns_services' => []]);
+		$admin_srl = \Rhymix\Framework\Session::getMemberSrl();
+		$this->ok(str_starts_with($this->_call('procSocialloginAdminStartTest', ['service' => 'google'])->getRedirectUrl(), 'https://accounts.google.com/'), '꺼진 서비스도 테스트할 수 있다');
+		$this->same('test', $_SESSION['sociallogin_auth']['type']);
+
+		Fixture::google(['sub' => '123456789', 'email' => 'secret@test.invalid'], 'test');
+		$result = $_SESSION['sociallogin_test_result'];
+		$this->same(['', '1234****', 'se***@test.invalid'], [$result['failed_step'], $result['profile']['id'], $result['profile']['email']], '개인정보는 일부만 표시한다');
+		$this->same([0, 0, $admin_srl], [Fixture::memberCount(), Fixture::count('sociallogin'), \Rhymix\Framework\Session::getMemberSrl()]);
+		$this->same([], MockHttp::sent('https://oauth2.googleapis.com/revoke'), '기존 연결이 끊기지 않도록 토큰을 파기하지 않는다');
+		$this->ok(!isset($_SESSION['sociallogin_auth']) && empty($_SESSION['sociallogin_driver_auth']['google']), '세션을 정리한다');
+
+		Fixture::google(['sub' => ''], 'test');
+		$this->same('profile', $_SESSION['sociallogin_test_result']['failed_step']);
+	}
+
+	public function testConnectionTestNeedsAdmin(): void
+	{
+		Fixture::login(Fixture::member());
+		$this->rejects(fn() => Fixture::google([], 'test'));
+		$this->ok(!isset($_SESSION['sociallogin_test_result']) && !isset($_SESSION['sociallogin_auth']), '결과를 남기지 않는다');
+	}
+
+	public function testCheckService(): void
+	{
+		MockHttp::on('POST', 'https://oauth2.googleapis.com/token', MockHttp::response(401, ['error' => 'invalid_client', 'error_description' => 'Unauthorized']));
+		$response = $this->_call('procSocialloginAdminCheckService', ['service' => 'google']);
+		$this->same(['invalid', 'invalid_client / Unauthorized'], [$response->get('status'), $response->get('detail')]);
+		$this->rejects(fn() => $this->_call('procSocialloginAdminCheckService', ['service' => 'apple']), 'msg_service_not_configured');
+	}
+
+	// ---- Apple 키 파일 ----
+
+	public function testAppleKeyFileMove(): void
+	{
+		$this->rejects(fn() => $this->_call('procSocialloginAdminMoveAppleFile'), 'msg_apple_file_not_exposed');
+		\Rhymix\Framework\Storage::write(self::APPLE_DIR . 'key.p8', 'KEY');
+		Fixture::config(['apple_file_path' => self::APPLE_DIR . 'key.p8']);
+		$this->_call('procSocialloginAdminMoveAppleFile');
+		$path = Fixture::savedConfig()->apple_file_path;
+		$this->ok(str_starts_with($path, \RX_BASEDIR . 'files/env/social_login/'), $path);
+		$this->same(['KEY', '0600', false], [file_get_contents($path), substr(sprintf('%o', fileperms($path)), -4), is_file(self::APPLE_DIR . 'key.p8')]);
+	}
+
+	public function testAppleKeyExposureCheck(): void
+	{
+		$this->rejects(fn() => $this->_call('procSocialloginAdminCheckAppleFile'), null, '키 파일 없음');
+		\Rhymix\Framework\Storage::write(self::APPLE_DIR . 'key.p8', 'SECRET-KEY');
+		Fixture::config(['apple_file_path' => self::APPLE_DIR . 'key.p8']);
+		$response = $this->_call('procSocialloginAdminCheckAppleFile');
+		$file = self::APPLE_DIR . 'access-check-' . $response->get('token') . '.p8';
+		$this->ok(is_file($file) && !str_contains(file_get_contents($file), 'SECRET') && !str_contains($response->get('url'), 'key.p8'), '실제 키의 내용과 주소를 보내지 않는다');
+
+		foreach (['../key', '../../config/config.php', str_repeat('a', 31), str_repeat('a', 32) . "\n"] as $token)
+		{
+			$this->rejects(fn() => $this->_call('procSocialloginAdminCheckAppleFile', ['finished_token' => $token]), null, json_encode($token));
+		}
+		$this->_call('procSocialloginAdminCheckAppleFile', ['finished_token' => $response->get('token')]);
+		$this->same([false, true], [is_file($file), is_file(self::APPLE_DIR . 'key.p8')], '확인용 파일만 지운다');
+	}
+
+	/** 업로드하지 않은 서버의 파일 경로를 키로 저장할 수 없어야 한다. */
+	public function testAppleKeyMustBeUploaded(): void
+	{
+		$input = ['service' => 'apple', 'is_new' => '', 'client_id' => 'c', 'team_id' => 't', 'file_key' => 'k'];
+		$this->rejects(fn() => $this->_call('procSocialloginAdminSaveService', $input), 'msg_apple_file_required');
+		$this->rejects(fn() => $this->_call('procSocialloginAdminSaveService', $input + ['apple_file' => ['error' => UPLOAD_ERR_OK, 'tmp_name' => \RX_BASEDIR . 'files/config/config.php']]), 'msg_apple_invalid_file');
+		$this->ok(empty(Fixture::savedConfig()->apple_file_path), '저장하지 않는다');
+	}
+
+	// ---- 데이터 정리 ----
+
+	public function testDeleteUnneededData(): void
+	{
+		$member_srl = Fixture::member();
+		Fixture::link($member_srl, 'naver', 'n', true, ['email' => 'a@test.invalid', 'profile_url' => 'https://blog.naver.com/a', 'access_token' => 't']);
+		Fixture::link($member_srl, 'twitter', 'x', true, ['profile_url' => 'https://x.com/user', 'access_token' => 't']);
+		$this->rejects(fn() => $this->_call('procSocialloginAdminDeleteUnneededData'), 'msg_confirm_delete_unneeded_data');
+		$this->same(1, Fixture::count('sociallogin', "email <> ''"), '확인하지 않으면 지우지 않는다');
+
+		$rows = fn() => array_map(fn($row) => [$row->service, $row->service_id, strval($row->email), strval($row->profile_url), strval($row->access_token)], Fixture::rows('SELECT * FROM sociallogin ORDER BY service'));
+		Fixture::config(['store_token' => 'Y']);
+		$this->_call('procSocialloginAdminDeleteUnneededData', ['confirm_delete' => 'Y']);
+		$this->same([['naver', 'n', '', '', 't'], ['twitter', 'x', '', 'https://x.com/user', 't']], $rows(), '토큰을 보관하는 설정이면 토큰은 남긴다');
+		Fixture::config(['store_token' => 'N']);
+		$this->_call('procSocialloginAdminDeleteUnneededData', ['confirm_delete' => 'Y']);
+		$this->same([['naver', 'n', '', '', ''], ['twitter', 'x', '', 'https://x.com/user', '']], $rows(), '연결은 유지한다');
+	}
+
+	public function testListScreens(): void
+	{
+		$member_srl = Fixture::member(['nick_name' => '검색대상']);
+		Fixture::link($member_srl, 'google', 'google-1');
+		Fixture::login(null);
+		Fixture::google();
+		Fixture::loginAdmin();
+		$this->_call('dispSocialloginAdminSnsList', ['search_target' => 'nick_name', 'search_keyword' => '검색']);
+		$this->same(1, count(\Context::get('sns_list')));
+		$this->_call('dispSocialloginAdminLogRecord', ['search_category' => 'login']);
+		$this->same(1, count(\Context::get('log_record_list')));
+
+		// 허용한 검색 항목이 아니면 쿼리 인자로 전달되지 않아야 한다
+		$this->_call('dispSocialloginAdminSnsList', ['search_target' => 'service', 'search_keyword' => "' OR 1=1 --"]);
+		$this->same(1, count(\Context::get('sns_list')));
+
+		$list = Service::getList();
+		$this->same([1, true], [$list['google']->member_count, $list['google']->is_enabled]);
+		$this->ok(!Base::getDriver('apple')->isConfigured() && !$list['apple']->is_configured, '키가 없는 서비스를 구분한다');
+	}
+
+	public function testMigrationNeedsSourceTable(): void
+	{
+		$this->rejects(fn() => $this->_call('procSocialloginAdminMigration'), 'msg_not_exists_table_socialxe');
+	}
+}

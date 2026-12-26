@@ -7,6 +7,7 @@ use Context;
 use Firebase\JWT\JWK;
 use Firebase\JWT\JWT;
 use Rhymix\Framework\Exception;
+use Rhymix\Framework\Filters\IpFilter;
 use Rhymix\Framework\Security;
 use Rhymix\Modules\Sociallogin\Base as SocialloginBase;
 use Rhymix\Modules\Sociallogin\Models\OidcProvider;
@@ -543,7 +544,11 @@ class Oidc extends Base
 		$ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : array_merge(gethostbynamel($host) ?: [], array_column(@dns_get_record($host, DNS_AAAA) ?: [], 'ipv6'));
 		foreach ($ips as $ip)
 		{
-			// FILTER_FLAG_GLOBAL_RANGE(PHP 8.2 이상)는 통신사 공유 대역(100.64.0.0/10) 등도 차단
+			// IPv4 주소를 담은 IPv6 주소(::ffff:127.0.0.1 등)와 통신사 공유 대역 등은 PHP 8.1의 filter_var()가 걸러내지 못하므로 직접 차단
+			if (str_starts_with(inet_pton($ip), str_repeat("\0", 10)) || IpFilter::inRanges($ip, ['100.64.0.0/10', '192.0.0.0/24', '198.18.0.0/15']))
+			{
+				return false;
+			}
 			if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE | (defined('FILTER_FLAG_GLOBAL_RANGE') ? FILTER_FLAG_GLOBAL_RANGE : 0)))
 			{
 				return false;

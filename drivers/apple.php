@@ -171,7 +171,8 @@ class Apple extends Base
 
 	function getSNSUserInfo()
 	{
-		if (!$this->token)
+		// 인증하기 전에는 기본값(배열)이 들어 있음
+		if (!is_object($this->token))
 		{
 			return new \BaseObject(-1, 'msg_errer_api_connect');
 		}

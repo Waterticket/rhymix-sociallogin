@@ -160,10 +160,10 @@ class Twitter extends Base
 		// 프로필 체크
 		if (!$profile = \Rhymix\Modules\Sociallogin\Base::getDriverAuthData('twitter')->profile['etc'])
 		{
-			return new \stdClass;
+			return parent::getProfileExtend();
 		}
 
-		$extend = new \stdClass;
+		$extend = parent::getProfileExtend();
 
 		// 서명 (자기 소개)
 		if (!empty($profile->description))

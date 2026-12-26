@@ -196,10 +196,10 @@ class Kakao extends Base
 		// 프로필 체크
 		if (!$profile = \Rhymix\Modules\Sociallogin\Base::getDriverAuthData('kakao')->profile['etc'])
 		{
-			return new \stdClass;
+			return parent::getProfileExtend();
 		}
 
-		$extend = new \stdClass;
+		$extend = parent::getProfileExtend();
 
 		// 생일 (출생연도가 없거나 음력이면 정확한 양력 날짜를 알 수 없으므로 입력하지 않음)
 		$account = $profile['kakao_account'] ?? [];

@@ -159,9 +159,9 @@ class Admin extends Base
 
 		$args = new \stdClass;
 
-		if (($search_target = trim(Context::get('search_target'))) && in_array($search_target, $search_option))
+		if (($search_target = trim(strval(Context::get('search_target')))) && in_array($search_target, $search_option))
 		{
-			$args->$search_target = str_replace(' ', '%', trim(Context::get('search_keyword')));
+			$args->$search_target = str_replace(' ', '%', trim(strval(Context::get('search_keyword'))));
 		}
 
 		$args->page = Context::get('page');
@@ -185,9 +185,9 @@ class Admin extends Base
 
 		$args = new \stdClass;
 
-		if (($search_target = trim(Context::get('search_target'))) && in_array($search_target, $search_option))
+		if (($search_target = trim(strval(Context::get('search_target')))) && in_array($search_target, $search_option))
 		{
-			$args->$search_target = str_replace(' ', '%', trim(Context::get('search_keyword')));
+			$args->$search_target = str_replace(' ', '%', trim(strval(Context::get('search_keyword'))));
 		}
 
 		if(Context::get('member_srl'))
@@ -719,20 +719,20 @@ class Admin extends Base
 		);
 
 		// 개인정보 처리방침 주소는 외부 주소 또는 사이트 내부의 절대 경로만 허용
-		$args->privacy_policy_url = trim(strval($args->privacy_policy_url));
+		$args->privacy_policy_url = trim(strval($args->privacy_policy_url ?? ''));
 		if ($args->privacy_policy_url !== '' && !OidcProvider::isValidUrl($args->privacy_policy_url) && !preg_match('~^/(?!/)[^\s\x00-\x1f\x7f"\'<>\\\\]*$~D', $args->privacy_policy_url))
 		{
 			throw new \Rhymix\Framework\Exception('msg_invalid_privacy_policy_url');
 		}
 
 		// 회원 모듈의 메일 인증이 꺼져 있으면 켤 수 없음
-		$args->verify_unverified_email = $args->verify_unverified_email === 'Y' && \MemberModel::getMemberConfig()->enable_confirm === 'Y' ? 'Y' : 'N';
+		$args->verify_unverified_email = ($args->verify_unverified_email ?? '') === 'Y' && \MemberModel::getMemberConfig()->enable_confirm === 'Y' ? 'Y' : 'N';
 
 		$config = self::getConfig();
 
 		foreach ($config_names as $val)
 		{
-			$config->{$val} = $args->{$val};
+			$config->{$val} = $args->{$val} ?? null;
 		}
 
 		getController('module')->insertModuleConfig('sociallogin', $config);

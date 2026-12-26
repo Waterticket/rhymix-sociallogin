@@ -63,7 +63,7 @@ class User extends Base
 			$args = new \stdClass;
 			$sns_info = UserModel::getMemberSnsByService($val);
 			
-			if ($sns_info->name)
+			if (!empty($sns_info->name))
 			{
 				$args->register = true;
 				$args->sns_status = escape($sns_info->name);
@@ -74,6 +74,7 @@ class User extends Base
 			}
 			else
 			{
+				$args->register = false;
 				$args->auth_url = ConfigModel::getAuthUrl($val, 'register');
 				$args->sns_status = Context::getLang('status_sns_no_register');
 			}
@@ -165,7 +166,7 @@ class User extends Base
 			throw new InvalidRequest;
 		}
 
-		if (!($member_info = MemberModel::getMemberInfoByMemberSrl(Context::get('member_srl'))) || !$member_info->member_srl)
+		if (!($member_info = MemberModel::getMemberInfoByMemberSrl(Context::get('member_srl'))) || empty($member_info->member_srl))
 		{
 			throw new InvalidRequest;
 		}
@@ -718,7 +719,7 @@ class User extends Base
 		self::clearSession();
 
 		// 가입 완료 후 메세지 출력 (메일 인증 메세지)
-		if ($return_output)
+		if (isset($return_output))
 		{
 			return $return_output;
 		}
@@ -735,7 +736,7 @@ class User extends Base
 			throw new Exception('msg_not_logged');
 		}
 
-		if(!$_SESSION['sociallogin_target'])
+		if(empty($_SESSION['sociallogin_target']))
 		{
 			throw new Exception('msg_invalid_request');
 		}
@@ -800,6 +801,7 @@ class User extends Base
 		}
 
 		$memberConfig = $oMemberView->member_config;
+		Context::set('member_config', $memberConfig);
 		$logged_info = Context::get('logged_info');
 		$member_srl = $logged_info->member_srl;
 
@@ -830,18 +832,18 @@ class User extends Base
 			throw new \Rhymix\Framework\Exceptions\MustLogin;
 		}
 
-		if(trim($vars->password1) !== trim($vars->password2))
+		if(trim($vars->password1 ?? '') !== trim($vars->password2 ?? ''))
 		{
 			throw new Exception('비밀번호가 서로 일치하지 않습니다.');
 		}
 
 		// Extract the necessary information in advance
-		$password = trim($vars->password1);
+		$password = trim($vars->password1 ?? '');
 
 		// Get information of logged-in user
 		$member_srl = $this->user->member_srl;
 
-		if($_SESSION['rechecked_password_step'] !== 'VALIDATE_PASSWORD')
+		if(($_SESSION['rechecked_password_step'] ?? '') !== 'VALIDATE_PASSWORD')
 		{
 			throw new \Rhymix\Framework\Exceptions\InvalidRequest;
 		}

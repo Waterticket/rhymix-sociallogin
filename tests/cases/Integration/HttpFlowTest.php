@@ -1,0 +1,233 @@
+<?php
+
+namespace Rhymix\Modules\Sociallogin\Tests\Cases\Integration;
+
+use Rhymix\Framework\DB;
+use Rhymix\Modules\Sociallogin\Tests\Lib\Fixture;
+use Rhymix\Modules\Sociallogin\Tests\Lib\Idp;
+use Rhymix\Modules\Sociallogin\Tests\Lib\TestCase;
+use Rhymix\Modules\Sociallogin\Tests\Lib\WebServer;
+
+/**
+ * 웹서버에 실제 HTTP 요청을 보내 로그인 과정 전체를 확인한다.
+ *
+ * 테스트용 OpenID Connect 제공자는 인증 코드, 시크릿, PKCE, redirect_uri를 실제로 검사한다.
+ */
+class HttpFlowTest extends TestCase
+{
+	protected const SITE = 'http://localhost/index.php';
+
+	protected static string $_dir = '';
+	protected static string $_idp = '';
+
+	public function setUp(): void
+	{
+		parent::setUp();
+		if (self::$_dir === '')
+		{
+			self::$_dir = sys_get_temp_dir() . '/sociallogin_idp_' . bin2hex(random_bytes(6));
+			mkdir(self::$_dir, 0700);
+			file_put_contents(self::$_dir . '/key.pem', Idp::privateKey('rsa-1'));
+			file_put_contents(self::$_dir . '/jwk.json', json_encode(Idp::jwk('rsa-1')));
+			self::$_idp = WebServer::start(self::$_dir);
+			register_shutdown_function(function () {
+				WebServer::stop();
+				array_map('unlink', glob(self::$_dir . '/*'));
+				rmdir(self::$_dir);
+			});
+		}
+		$this->_user('user-1');
+		Fixture::config(['apple_client_id' => 'a', 'oidc_providers' => ['oidc' => Idp::provider(['issuer' => self::$_idp])]]);
+	}
+
+	protected function _user(string $sub): void
+	{
+		file_put_contents(self::$_dir . '/user.json', json_encode(['sub' => $sub, 'name' => $sub, 'email' => $sub . '@test.invalid', 'email_verified' => true]));
+	}
+
+	protected function _get(string $act, array &$cookies, array $vars = []): object
+	{
+		return WebServer::request(self::SITE . '?' . http_build_query(['act' => $act] + $vars + (isset($vars['module']) ? [] : ['mid' => 'member'])), $cookies);
+	}
+
+	protected function _post(string $act, array &$cookies, array $vars = [], array $headers = ['Origin: http://localhost', 'Sec-Fetch-Site: same-origin']): object
+	{
+		return WebServer::request(self::SITE, $cookies, ['module' => 'sociallogin', 'act' => $act] + $vars, $headers);
+	}
+
+	/** 로그인 버튼을 누르고 제공자의 인증을 마친 뒤 사이트로 돌아갈 주소를 구한다. */
+	protected function _authorize(array &$cookies, string $type = 'login'): string
+	{
+		$response = $this->_get('dispSocialloginConnectSns', $cookies, ['service' => 'oidc', 'type' => $type]);
+		$this->ok(str_starts_with($response->location, self::$_idp . '/authorize?'), "제공자로 이동해야 한다: {$response->status} {$response->location}");
+		return WebServer::request($response->location)->location;
+	}
+
+	protected function _login(array &$cookies): object
+	{
+		return WebServer::request($this->_authorize($cookies), $cookies);
+	}
+
+	/** 최고관리자로 로그인한 브라우저의 쿠키 */
+	protected function _adminCookies(): array
+	{
+		$this->_user('admin-sns');
+		Fixture::link((int)Fixture::rows("SELECT member_srl FROM member WHERE is_admin = 'Y'")[0]->member_srl, 'oidc', 'admin-sns');
+		$cookies = [];
+		$this->_login($cookies);
+		return $cookies;
+	}
+
+	/** SNS 관리 화면은 로그인한 회원만 볼 수 있으므로 로그인 여부를 확인하는 데 사용한다. */
+	protected function _isLogged(array $cookies): bool
+	{
+		return str_contains($this->_get('dispSocialloginSnsManage', $cookies)->body, 'service=google');
+	}
+
+	public function testSignupLoginAndReplay(): void
+	{
+		$cookies = [];
+		$callback = $this->_authorize($cookies);
+		$response = WebServer::request($callback, $cookies);
+		$this->ok(preg_match('~^(http://localhost)?/(?!/)~', $response->location) === 1, "로그인 후 이동: {$response->status} {$response->location}");
+		$this->same([1, 'oidc', 'user-1'], [Fixture::memberCount(), Fixture::rows('SELECT service FROM sociallogin')[0]->service, Fixture::rows('SELECT service_id FROM sociallogin')[0]->service_id]);
+		$this->same(true, $this->_isLogged($cookies));
+
+		// 같은 콜백 주소를 다른 브라우저에서 열어도 로그인되지 않아야 한다
+		$other = [];
+		WebServer::request($callback, $other);
+		$this->same(false, $this->_isLogged($other), '콜백 주소 재사용');
+
+		$again = [];
+		$this->_login($again);
+		$this->same([true, 1], [$this->_isLogged($again), Fixture::memberCount()], '다시 로그인하면 같은 회원이다');
+	}
+
+	/** 공격자가 자신의 인증 결과를 다른 사람에게 열게 하는 로그인 CSRF */
+	public function testCallbackFromAnotherSession(): void
+	{
+		$attacker = $victim = [];
+		$callback = $this->_authorize($attacker);
+		$this->_authorize($victim);
+		WebServer::request($callback, $victim);
+		$this->same([false, 0], [$this->_isLogged($victim), Fixture::memberCount()]);
+	}
+
+	public function testLoginRenewsSession(): void
+	{
+		$cookies = [];
+		$callback = $this->_authorize($cookies);
+		$before = $cookies;
+		WebServer::request($callback, $cookies);
+		$this->_get('dispSocialloginSnsManage', $cookies);
+		$this->same(true, $this->_isLogged($cookies));
+		$this->same(false, $this->_isLogged($before), '로그인 전의 세션 쿠키로는 로그인 상태가 되지 않아야 한다');
+	}
+
+	public function testRecheckRedirects(): void
+	{
+		$cookies = [];
+		$this->_login($cookies);
+		foreach (['dispMemberLeave', 'dispMemberModifyInfo', 'dispMemberModifyPassword'] as $act)
+		{
+			$response = $this->_get($act, $cookies);
+			$this->ok(str_contains($response->location, 'dispSocialloginMemberAuthRecheck'), "{$act}: {$response->status} {$response->location}");
+		}
+		$response = WebServer::request($this->_authorize($cookies, 'recheck'), $cookies);
+		$this->ok(str_contains($response->location, 'dispSocialloginMemberModifyPassword'), "인증 후 이동: {$response->location}");
+		$this->same(200, WebServer::request('http://localhost' . preg_replace('!^http://localhost!', '', $response->location), $cookies)->status);
+	}
+
+	public function testStateChangesNeedPostFromSameSite(): void
+	{
+		$cookies = [];
+		$this->_login($cookies);
+		$this->_get('dispSocialloginSnsManage', $cookies);
+		$this->_get('procSocialloginSnsClear', $cookies, ['module' => 'sociallogin', 'service' => 'oidc']);
+		$this->same(1, Fixture::count('sociallogin'), 'GET 요청');
+		$this->_post('procSocialloginSnsClear', $cookies, ['service' => 'oidc'], ['Origin: https://evil.test', 'Sec-Fetch-Site: cross-site']);
+		$this->same(1, Fixture::count('sociallogin'), '다른 사이트에서 보낸 요청');
+		$this->_post('procSocialloginSnsClear', $cookies, ['service' => 'oidc']);
+		$this->same(0, Fixture::count('sociallogin'), '정상 요청');
+	}
+
+	public function testAdminActionsNeedAdmin(): void
+	{
+		$guest = $member = [];
+		$this->_login($member);
+		$before = Fixture::savedConfig();
+		foreach (array_keys((array)\ModuleModel::getModuleActionXml('sociallogin')->action) as $act)
+		{
+			if (!str_contains($act, 'Admin'))
+			{
+				continue;
+			}
+			foreach (['비회원' => &$guest, '일반 회원' => &$member] as $label => &$cookies)
+			{
+				$vars = ['module' => 'admin', 'service' => 'google', 'enabled' => 'N', 'confirm_delete' => 'Y'];
+				$response = str_starts_with($act, 'proc') ? $this->_post($act, $cookies, $vars) : $this->_get($act, $cookies, $vars);
+				$this->ok(!str_contains($response->body, 'google-secret') && !str_contains($response->body, 'sla-tabs'), "{$act}: {$label}에게 관리자 화면이 보이면 안 된다");
+			}
+			unset($cookies);
+		}
+		$this->same(serialize($before), serialize(Fixture::savedConfig()), '설정이 바뀌면 안 된다');
+
+		// 같은 요청을 관리자가 보내면 처리되므로, 위에서 막은 것은 권한 때문이다
+		$admin = $this->_adminCookies();
+		$this->_post('procSocialloginAdminToggleService', $admin, ['service' => 'google', 'enabled' => 'N']);
+		$this->same(false, in_array('google', Fixture::savedConfig()->sns_services, true), '관리자의 요청');
+	}
+
+	/** Apple의 POST에는 세션 쿠키가 없으므로, 결과를 보관하고 GET으로 다시 이동시킨다. */
+	public function testAppleRelay(): void
+	{
+		$url = self::SITE . '?module=sociallogin&act=procSocialloginCallback&service=apple';
+		$cookies = [];
+		$response = WebServer::request($url, $cookies, ['code' => 'secret-code', 'state' => 's', 'user' => '{}'], ['Origin: https://appleid.apple.com', 'Sec-Fetch-Site: cross-site']);
+		$this->ok($response->status === 303 && preg_match('/[?&]response_key=[a-zA-Z0-9]{32}/', $response->location) === 1, "{$response->status} {$response->location}");
+		$this->ok(!str_contains($response->location, 'secret-code'), '인증 코드를 주소에 노출하지 않는다');
+		$this->same(false, $response->set_cookie, '기존 세션 쿠키를 덮어쓰지 않는다');
+
+		foreach (['state 없음' => ['code' => 'c'], '너무 긴 값' => ['code' => str_repeat('a', 4097), 'state' => 's'], '배열' => ['code' => ['c'], 'state' => 's']] as $label => $post)
+		{
+			$cookies = [];
+			$this->ok(WebServer::request($url, $cookies, $post)->status !== 303, "{$label}: 거부해야 한다");
+		}
+	}
+
+	/** 화면이 PHP 버전에 관계없이 오류 없이 표시되는가 */
+	public function testScreensRender(): void
+	{
+		$cookies = [];
+		foreach (['modern', 'default'] as $skin)
+		{
+			Fixture::memberConfig(['agreements' => Fixture::agreements()]);
+			Fixture::config(['skin' => $skin, 'oidc_providers' => ['oidc' => Idp::provider(['issuer' => self::$_idp, 'name' => '<b>이름</b>'])]]);
+			$cookies = [];
+			$this->_user('user-' . $skin);
+			$response = $this->_login($cookies);
+			$this->ok(str_contains($response->location, 'dispSocialloginMemberAgreement'), "{$skin}: 약관 화면으로 이동 — {$response->location}");
+			$body = $this->_get('dispSocialloginMemberAgreement', $cookies)->body;
+			$this->ok(str_contains($body, '이용약관') && !str_contains($body, '예전 약관'), "{$skin}: 약관 화면");
+			$this->_post('procSocialloginMemberAgreement', $cookies, ['accept_agreement' => [1 => 'Y']]);
+			$body = $this->_get('dispSocialloginMemberSignup', $cookies)->body;
+			$this->ok(str_contains($body, 'procSocialloginMemberSignup'), "{$skin}: 가입 화면");
+			$this->_post('procSocialloginMemberSignup', $cookies, ['nick_name' => 'nick' . $skin]);
+			$this->same(1, Fixture::count('member', 'nick_name = ?', ['nick' . $skin]), "{$skin}: 가입");
+			$body = $this->_get('dispSocialloginSnsManage', $cookies)->body;
+			$this->ok(str_contains($body, '&lt;b&gt;') && !str_contains($body, '<b>이름</b>'), "{$skin}: 제공자 이름을 이스케이프한다");
+		}
+
+		Fixture::memberConfig();
+		$cookies = $this->_adminCookies();
+		DB::getInstance()->query("UPDATE `sociallogin` SET name = '<script>alert(1)</script>' WHERE service_id = 'admin-sns'");
+		foreach (['SettingApi' => [], 'ServiceForm' => ['service' => 'google'], 'ServiceTest' => ['service' => 'google'], 'Setting' => [], 'LogRecord' => [], 'SnsList' => [], 'Migration' => []] as $name => $vars)
+		{
+			$response = $this->_get('dispSocialloginAdmin' . $name, $cookies, ['module' => 'admin'] + $vars);
+			$this->ok($response->status === 200 && str_contains($response->body, 'sla-tabs'), "관리자 {$name}: {$response->status}");
+			$this->ok(!str_contains($response->body, '<script>alert(1)') && !str_contains($response->body, '<b>이름</b>'), "관리자 {$name}: 외부 값을 이스케이프한다");
+		}
+		$response = $this->_get('dispSocialloginAdminServiceForm', $cookies, ['module' => 'admin', 'service' => 'oidc']);
+		$this->ok($response->status === 200 && !str_contains($response->body, 'secret-1'), 'OpenID Connect 시크릿을 화면에 표시하지 않는다');
+	}
+}

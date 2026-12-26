@@ -1,0 +1,78 @@
+name: Test
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.1', '8.2', '8.3', '8.4', '8.5']
+
+    name: PHP ${{ matrix.php }}
+
+    env:
+      SL_DB_HOST: '127.0.0.1'
+      SL_DB_PORT: '3306'
+      SL_DB_USER: 'root'
+      SL_DB_PASS: 'root'
+      SL_DB_NAME: 'rhymix_test'
+
+    services:
+      mysql:
+        image: mysql:8.0
+        ports: ['3306:3306']
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: rhymix_test
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+      memcached:
+        image: memcached:1.6
+        ports: ['11211:11211']
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          path: sociallogin
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_mysql, mysqli, mbstring, gd, xml, zip, curl, intl, sodium, memcached, json
+          coverage: none
+
+      # 이 모듈은 단독으로 실행되지 않으므로, 라이믹스를 받아 그 안에 넣는다.
+      - name: Install into Rhymix
+        id: install
+        run: |
+          git clone --depth 1 https://github.com/rhymix/rhymix.git rhymix
+          mv sociallogin rhymix/modules/sociallogin
+
+      # 캐시를 끈 쪽이 라이믹스의 기본 상태다.
+      - name: Test (cache off)
+        working-directory: rhymix
+        env:
+          SL_CACHE: 'off'
+        run: bash modules/sociallogin/tests/ci.sh
+
+      # 앞의 테스트가 실패해도 실행하여, 캐시 설정에 따라 결과가 다른지 한 번에 확인한다.
+      - name: Test (memcached)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: rhymix
+        env:
+          SL_CACHE: 'memcached'
+          SL_CACHE_SERVER: 'memcached://127.0.0.1:11211'
+        run: bash modules/sociallogin/tests/ci.sh

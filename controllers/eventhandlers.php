@@ -62,7 +62,7 @@ class EventHandlers extends Base
 
 		if($act === 'dispMemberModifyInfo' || $act === 'dispMemberModifyPassword')
 		{
-			if($_SESSION['rechecked_password_step'] !== 'VALIDATE_PASSWORD')
+			if(($_SESSION['rechecked_password_step'] ?? '') !== 'VALIDATE_PASSWORD')
 			{
 				$checkAct = true;
 			}
@@ -166,7 +166,7 @@ class EventHandlers extends Base
 		// 로그 기록
 		$info = new \stdClass;
 		$info->service_id = implode(' | ', $sns_id);
-		$info->nick_name = Context::get('logged_info')->nick_name;
+		$info->nick_name = Context::get('logged_info')->nick_name ?? '';
 		$info->member_srl = $obj->member_srl;
 		self::logRecord('delete_member', $info);
 	}
