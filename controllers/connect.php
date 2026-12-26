@@ -33,8 +33,20 @@ class Connect extends Base
 			throw new InvalidRequest;
 		}
 
+		// Apple은 결과를 POST로 보내므로 세션 쿠키가 전송되는 GET 요청으로 바꾼 후 처리
+		if ($service === 'apple' && $_SERVER['REQUEST_METHOD'] === 'POST')
+		{
+			$oDriver->relayResponse();
+		}
+
 		// 인증 세션 체크
 		if (!$_SESSION['sociallogin_auth']['state'])
+		{
+			throw new InvalidRequest;
+		}
+
+		// 인증을 시작한 서비스의 콜백인지 체크
+		if (($_SESSION['sociallogin_auth']['service'] ?? null) !== $service)
 		{
 			throw new InvalidRequest;
 		}

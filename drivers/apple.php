@@ -4,8 +4,14 @@ namespace Rhymix\Modules\Sociallogin\Drivers;
 
 class Apple extends Base
 {
+	/**
+	 * Apple이 POST로 보낸 인증 결과를 보관하는 시간 (초). 인증 코드의 유효 시간과 같음
+	 */
+	const RESPONSE_LIFETIME = 300;
+
 	public $oProvider = null;
 	public $token = null;
+	protected $user = null;
 
 	function getProvider()
 	{
@@ -23,6 +29,7 @@ class Apple extends Base
 				'keyFileId' => $this->config->apple_file_key,
 				'keyFilePath' => $this->config->apple_file_path,
 				'redirectUri' => getNotEncodedFullUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback','service','apple'),
+				'timeout' => 5,
 			]);
 
 			$this->oProvider = $provider;
@@ -38,8 +45,12 @@ class Apple extends Base
 	{
 		$provider = $this->getProvider();
 
+		// ID 토큰이 이 세션의 요청으로 발급된 것인지 확인하기 위한 값
+		$_SESSION['sociallogin_auth']['nonce'] = \Rhymix\Framework\Security::getRandom(64);
+
 		$options = [
 			'state' => $_SESSION['sociallogin_auth']['state'],
+			'nonce' => $_SESSION['sociallogin_auth']['nonce'],
 			'scope' => "name email",
 		];
 
@@ -49,67 +60,117 @@ class Apple extends Base
 	}
 
 	/**
+	 * Apple이 POST로 보낸 인증 결과를 잠시 보관하고 같은 주소로 GET 이동
+	 *
+	 * 다른 사이트에서 온 POST에는 SameSite=Lax 세션 쿠키가 없으므로, 쿠키가 전송되는 GET 요청에서 state를 검증하고 로그인을 처리함
+	 */
+	public function relayResponse(): void
+	{
+		$response = [];
+		foreach (['code', 'state', 'user'] as $name)
+		{
+			$value = $_POST[$name] ?? '';
+			if (!is_string($value) || strlen($value) > 4096)
+			{
+				throw new \Rhymix\Framework\Exceptions\InvalidRequest;
+			}
+			$response[$name] = $value;
+		}
+
+		$key = \Rhymix\Framework\Security::getRandom(32);
+		if ($response['state'] === '' || !\Rhymix\Framework\Cache::set(self::_getResponseCacheKey($key), $response, self::RESPONSE_LIFETIME, true))
+		{
+			throw new \Rhymix\Framework\Exceptions\InvalidRequest;
+		}
+
+		\Context::redirect(getNotEncodedFullUrl('', 'module', 'sociallogin', 'act', 'procSocialloginCallback', 'service', 'apple', 'response_key', $key), 303);
+
+		// 쿠키 없이 들어온 요청에 새로 만들어진 세션이 브라우저의 기존 세션과 로그인 상태 쿠키를 덮어쓰지 않도록 함
+		if (!isset($_COOKIE[session_name()]))
+		{
+			if (session_status() === PHP_SESSION_ACTIVE)
+			{
+				session_destroy();
+			}
+			header_remove('Set-Cookie');
+		}
+		exit;
+	}
+
+	/**
 	 * @brief 코드인증
 	 */
 	function authenticate()
 	{
+		// 보관한 인증 결과는 한 번만 사용
+		$cacheKey = self::_getResponseCacheKey(strval(\Context::get('response_key')));
+		$response = \Rhymix\Framework\Cache::get($cacheKey);
+		\Rhymix\Framework\Cache::delete($cacheKey);
+
 		// 위변조 체크
-		if (!\Context::get('code') || \Context::get('state') !== $_SESSION['sociallogin_auth']['state'])
+		$auth = $_SESSION['sociallogin_auth'];
+		if (empty($response['code']) || empty($auth['nonce']) || !hash_equals($auth['state'], $response['state']))
 		{
 			return new \BaseObject(-1, 'msg_invalid_request');
 		}
 
-		$provider = $this->getProvider();
-		$token = $provider->getAccessToken('authorization_code', [
-			'code' => \Context::get('code'),
+		$token = $this->getProvider()->getAccessToken('authorization_code', [
+			'code' => $response['code'],
 		]);
-		$accessValue['access'] = $token->getToken();
 
-		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('apple', 'token', $accessValue);
+		// ID 토큰 재사용 체크 (서명, iss, aud, exp는 라이브러리에서 검증)
+		$nonce = $token->getTokenPayload()['nonce'] ?? null;
+		if (!is_string($nonce) || !hash_equals($auth['nonce'], $nonce))
+		{
+			return new \BaseObject(-1, 'msg_invalid_request');
+		}
+
+		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('apple', 'token', [
+			'access' => $token->getToken(),
+			'refresh' => $token->getRefreshToken(),
+		]);
 
 		$this->token = $token;
+		$this->user = json_decode($response['user'], true);
 
 		return new \BaseObject();
 	}
 
 	function getSNSUserInfo()
 	{
-		if (!\Rhymix\Modules\Sociallogin\Base::getDriverAuthData('apple')->token['access'])
+		if (!$this->token)
 		{
 			return new \BaseObject(-1, 'msg_errer_api_connect');
 		}
 
-		$provider = $this->getProvider();
+		$id = $this->token->getResourceOwnerId();
+		$email = $this->token->getEmail();
 
-		$user = $provider->getResourceOwner($this->token);
-		$profile = $user->toArray();
-
-		if(!$profile)
+		// 이름은 최초 승인 때만 전달되므로 가입을 다시 시도할 때를 위해 세션에 보관
+		$name = [];
+		foreach (['firstName', 'lastName'] as $key)
 		{
-			return new \BaseObject(-1, 'msg_errer_api_connect');
+			$name[$key] = is_string($this->user['name'][$key] ?? null) ? $this->user['name'][$key] : '';
+		}
+		$userName = trim(implode(' ', $name)) ?: ($_SESSION['social_apple_name'][$id] ?? '');
+		if ($userName !== '')
+		{
+			$_SESSION['social_apple_name'] = [$id => $userName];
 		}
 
-		if(isset($_SESSION['social_apple_name'][$user->getEmail()]))
-		{
-			$userName = $_SESSION['social_apple_name'][$user->getEmail()];
-		}
-		else
-		{
-			$userName = $user->getFirstName() . ' ' . $user->getLastName();
-		}
-
-		$profileValue['sns_id'] = $user->getId();
-		$profileValue['email'] = $profile['email'];
-		$profileValue['user_name'] = $userName;
-		$profileValue['etc'] = $profile;
-
-		$_SESSION['social_apple_name'] = [
-			(string)$user->getEmail() => $userName
+		$profileValue['sns_id'] = $id;
+		$profileValue['email'] = $email;
+		$profileValue['user_name'] = $userName ?: 'Apple User';
+		$profileValue['etc'] = [
+			'name' => $name,
+			'sub' => $id,
+			'email' => $email,
+			'isPrivateEmail' => $this->token->isPrivateEmail(),
 		];
 
-		if ($profile['email'])
+		if ($email)
 		{
-			$profileValue['email_address'] = $profile['email'];
+			$profileValue['email_address'] = $email;
 		}
 
 		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('apple', 'profile', $profileValue);
@@ -118,12 +179,37 @@ class Apple extends Base
 	}
 
 	/**
-	 * @brief 토큰파기
-	 * @notice 미구현
+	 * @brief 토큰파기 (access 토큰과 refresh 토큰 모두 가능)
 	 */
 	function revokeToken(string $access_token = '')
 	{
-		return;
+		if (!$access_token)
+		{
+			return;
+		}
+
+		// Apple 서버 오류나 설정 누락으로 회원 탈퇴와 연결 해제가 중단되지 않도록 기록만 남김
+		try
+		{
+			$this->getProvider()->revokeAccessToken($access_token);
+		}
+		catch (\Throwable $e)
+		{
+			trigger_error('Apple token revocation failed: ' . $e->getMessage(), E_USER_WARNING);
+		}
+	}
+
+	/**
+	 * access 토큰은 1시간 후 만료되므로 저장된 refresh 토큰을 직접 파기
+	 */
+	public function revokeMemberToken(object $sns_info): void
+	{
+		$this->revokeToken(strval($sns_info->refresh_token ?: $sns_info->access_token));
+	}
+
+	private static function _getResponseCacheKey(string $key): string
+	{
+		return 'sociallogin:apple_response:' . $key;
 	}
 
 	function getProfileImage()

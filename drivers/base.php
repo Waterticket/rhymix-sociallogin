@@ -82,6 +82,14 @@ abstract class Base
 	}
 
 	/**
+	 * 저장된 회원의 SNS 정보로 토큰 파기
+	 */
+	public function revokeMemberToken(object $sns_info): void
+	{
+		$this->revokeToken(\Rhymix\Modules\Sociallogin\Controllers\Connect::setAvailableAccessToken($this, $sns_info, false)['access']);
+	}
+
+	/**
 	 * @brief 토큰 새로고침 (로그인 지속이 되어 토큰 만료가 될 경우를 대비)
 	 */
 	public function refreshToken(string $refresh_token = ''): array

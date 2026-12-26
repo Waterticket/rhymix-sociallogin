@@ -137,11 +137,8 @@ class EventHandlers extends Base
 				continue;
 			}
 
-			// 토큰 넣기
-			$tokenData = Connect::setAvailableAccessToken($oDriver, $val, false);
-
 			// 토큰 파기
-			$oDriver->revokeToken($tokenData['access']);
+			$oDriver->revokeMemberToken($val);
 		}
 
 		executeQuery('sociallogin.deleteMemberSns', $args);

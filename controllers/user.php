@@ -134,10 +134,11 @@ class User extends Base
 			}
 		}
 
+		$_SESSION['sociallogin_auth']['service'] = $service;
 		$_SESSION['sociallogin_auth']['type'] = $type;
 		$_SESSION['sociallogin_auth']['mid'] = Context::get('mid');
 		$_SESSION['sociallogin_auth']['redirect'] = Context::get('redirect');
-		$_SESSION['sociallogin_auth']['state'] = md5(microtime() . mt_rand());
+		$_SESSION['sociallogin_auth']['state'] = \Rhymix\Framework\Security::getRandom(32);
 
 		$this->setRedirectUrl($oDriver->createAuthUrl($type));
 
@@ -241,11 +242,8 @@ class User extends Base
 			return $output;
 		}
 
-		// 토큰 넣기
-		$tokenData = Connect::setAvailableAccessToken($oDriver, $sns_info, false);
-
 		// 토큰 파기
-		$oDriver->revokeToken($tokenData['access']);
+		$oDriver->revokeMemberToken($sns_info);
 
 		// 로그 기록
 		$info = new \stdClass;
