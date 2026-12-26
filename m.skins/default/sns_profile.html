@@ -6,11 +6,13 @@
 	<dt>{$lang->nick_name}</dt>
 	<dd>{$member_info->nick_name}</dd>
 	<block loop="$sns_services => $val">
+		{@$oidc = \Rhymix\Modules\Sociallogin\Models\OidcProvider::getDisplay($val->service)}
 		<dt>
-			<i class="sns_icon {$val->service}" style="height:22px; display:inline-block;">{\Rhymix\Modules\Sociallogin\Base::getServiceName($val->service)}</i>
+			<i class="sns_icon {$val->service}{$oidc ? ' sns_icon_oidc' : ''}" style="height:22px; display:inline-block;"><img src="{$oidc->icon_url|escape}" alt="" referrerpolicy="no-referrer" cond="$oidc" />{\Rhymix\Modules\Sociallogin\Base::getServiceName($val->service)|escape}</i>
 		</dt>
 		<dd>
-			<a href="{$val->profile_url}" target="_blank" style="height:22px; display:inline-block;">{$val->profile_name}</a>
+			<a href="{$val->profile_url|escape}" target="_blank" rel="noopener noreferrer" style="height:22px; display:inline-block;" cond="preg_match('!^https?://!i', $val->profile_url ?? '')">{$val->profile_name|escape}</a>
+			<span cond="!preg_match('!^https?://!i', $val->profile_url ?? '')">{$val->profile_name|escape}</span>
 		</dd>
 	</block>
 </dl>

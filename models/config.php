@@ -38,6 +38,14 @@ class Config extends Base
 			$sns_auth_list[$sns_name] = new \stdClass();
 			$sns_auth_list[$sns_name]->name = $sns_name;
 			$sns_auth_list[$sns_name]->auth_url = self::getAuthUrl($sns_name, $type);
+
+			// 화면 표시 정보 (아이콘과 색상은 OpenID Connect 제공자에만 있음)
+			$display = OidcProvider::getDisplay($sns_name);
+			$sns_auth_list[$sns_name]->title = self::getServiceName($sns_name);
+			$sns_auth_list[$sns_name]->icon_url = $display->icon_url ?? '';
+			$sns_auth_list[$sns_name]->bg_color = $display->bg_color ?? '';
+			$sns_auth_list[$sns_name]->text_color = $display->text_color ?? '';
+			$sns_auth_list[$sns_name]->is_oidc = $display !== null;
 		}
 		
 		return $sns_auth_list;

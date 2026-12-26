@@ -2,6 +2,10 @@
 @load('js/modern.js', 'body')
 @php
 	$sociallogin_names = ['twitter' => 'X', 'google' => 'Google', 'naver' => '네이버', 'kakao' => '카카오', 'apple' => 'Apple'];
+	foreach (\Rhymix\Modules\Sociallogin\Models\OidcProvider::getList() as $sociallogin_service => $sociallogin_provider)
+	{
+		$sociallogin_names[$sociallogin_service] = \Rhymix\Modules\Sociallogin\Base::getServiceName($sociallogin_service);
+	}
 @endphp
 
 <section class="sl-modern">

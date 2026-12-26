@@ -24,7 +24,8 @@
 	<tbody>
 		<tr loop="$sns_services=> $key, $val">
 			<td>
-				<div class="sns_icon {$val->service}">{\Rhymix\Modules\Sociallogin\Base::getServiceName($val->service)}</div>
+				{@$oidc = \Rhymix\Modules\Sociallogin\Models\OidcProvider::getDisplay($val->service)}
+				<div class="sns_icon {$val->service}{$oidc ? ' sns_icon_oidc' : ''}"><img src="{$oidc->icon_url|escape}" alt="" referrerpolicy="no-referrer" cond="$oidc" />{\Rhymix\Modules\Sociallogin\Base::getServiceName($val->service)|escape}</div>
 			</td>
 			<td>{$val->sns_status}</td>
 			<td>

@@ -66,7 +66,11 @@ class User extends Base
 			if ($sns_info->name)
 			{
 				$args->register = true;
-				$args->sns_status = sprintf('<a href="%s" target="_blank">%s</a>', $sns_info->profile_url, $sns_info->name);
+				$args->sns_status = escape($sns_info->name);
+				if (preg_match('!^https?://!i', $sns_info->profile_url ?? ''))
+				{
+					$args->sns_status = sprintf('<a href="%s" target="_blank" rel="noopener noreferrer">%s</a>', escape($sns_info->profile_url), $args->sns_status);
+				}
 			}
 			else
 			{

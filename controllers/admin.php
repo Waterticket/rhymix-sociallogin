@@ -5,7 +5,9 @@ namespace Rhymix\Modules\Sociallogin\Controllers;
 use Context;
 use FileHandler;
 use Rhymix\Framework\DB;
+use Rhymix\Framework\Exception;
 use Rhymix\Modules\Sociallogin\Base;
+use Rhymix\Modules\Sociallogin\Models\OidcProvider;
 
 class Admin extends Base
 {
@@ -26,6 +28,10 @@ class Admin extends Base
 
 	function dispSocialloginAdminSettingApi()
 	{
+		// 여러 제공자를 저장할 수 있지만 현재 화면에서는 기본 제공자(oidc)만 편집
+		Context::set('oidc_provider', OidcProvider::getProvider('oidc') ?? (object)OidcProvider::DEFAULTS);
+		Context::set('oidc_display', OidcProvider::getDisplay('oidc'));
+
 		$this->setTemplateFile('api_setting');
 	}
 
@@ -35,7 +41,7 @@ class Admin extends Base
 		Context::set('mlayout_list', getModel('layout')->getLayoutList(0, 'M'));
 		Context::set('skin_list', getModel('module')->getSkins($this->module_path));
 		Context::set('mskin_list', getModel('module')->getSkins($this->module_path, 'm.skins'));
-		Context::set('default_services', self::$default_services);
+		Context::set('available_services', self::getAvailableServices());
 		Context::set('unneeded_data_count', self::_countUnneededData());
 
 		$this->setTemplateFile('setting');
@@ -48,6 +54,7 @@ class Admin extends Base
 			'register',
 			'sns_clear',
 			'login',
+			'recheck',
 			'linkage',
 			'delete_member',
 			'unknown'
@@ -130,6 +137,9 @@ class Admin extends Base
 	{
 		$args = Context::getRequestVars();
 
+		// 저장에 실패했을 때 코어가 입력값을 세션과 화면에 복원하면서 시크릿을 노출하지 않도록 요청에서 제거 ($args에는 남아 있음)
+		Context::set('oidc_client_secret', '', true);
+
 		$config_names = array(
 			'twitter_client_id',
 			'twitter_client_secret',
@@ -145,6 +155,47 @@ class Admin extends Base
 		);
 
 		$config = self::getConfig();
+
+		// 잘못된 값이 있으면 다른 설정이나 파일을 변경하기 전에 중단
+		$current_provider = OidcProvider::getProvider('oidc');
+		$provider = null;
+		if (isset($args->oidc_token_endpoint_auth_method))
+		{
+			$input = [];
+			foreach (get_object_vars($args) as $key => $val)
+			{
+				if (str_starts_with($key, 'oidc_'))
+				{
+					$input[substr($key, 5)] = $val;
+				}
+			}
+			$provider = OidcProvider::normalize($input, $current_provider);
+
+			$upload_error = $args->oidc_icon_upload['error'] ?? UPLOAD_ERR_NO_FILE;
+			if (!in_array($upload_error, [UPLOAD_ERR_OK, UPLOAD_ERR_NO_FILE], true))
+			{
+				throw new Exception(in_array($upload_error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? 'sociallogin.msg_oidc_invalid_icon_file' : 'file.msg_file_upload_error');
+			}
+
+			if (is_uploaded_file($args->oidc_icon_upload['tmp_name'] ?? ''))
+			{
+				$provider->icon_file = OidcProvider::storeIcon($args->oidc_icon_upload);
+			}
+			elseif (($args->oidc_delete_icon ?? '') === 'Y')
+			{
+				$provider->icon_file = '';
+			}
+
+			// 모든 항목을 비우면 제공자를 제거. 처음부터 사용하지 않는 사이트에 빈 제공자가 등록되는 것도 방지
+			if ($provider->name . $provider->issuer . $provider->discovery_url . $provider->client_id . $provider->icon_file . $provider->icon_url === '')
+			{
+				OidcProvider::removeProvider($config, 'oidc');
+			}
+			else
+			{
+				OidcProvider::setProvider($config, 'oidc', $provider);
+			}
+		}
 
 		foreach ($config_names as $val)
 		{
@@ -189,11 +240,37 @@ class Admin extends Base
 			}
 		}
 
-		getController('module')->insertModuleConfig('sociallogin', $config);
+		$output = getController('module')->insertModuleConfig('sociallogin', $config);
+		if (!$output->toBool())
+		{
+			// 새로 업로드한 아이콘이 남지 않도록 삭제
+			if ($provider && $provider->icon_file !== ($current_provider->icon_file ?? ''))
+			{
+				OidcProvider::deleteIcon($provider->icon_file);
+			}
+			return $output;
+		}
+
+		// 새 설정을 저장한 후에 더 이상 사용하지 않는 아이콘을 삭제
+		if ($provider && $current_provider && $provider->icon_file !== $current_provider->icon_file)
+		{
+			OidcProvider::deleteIcon($current_provider->icon_file);
+		}
 
 		$this->setMessage('success_updated');
 
 		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', 'dispSocialloginAdminSettingApi'));
+	}
+
+	/**
+	 * API 설정 화면에서 입력한 발급자의 제공자 정보를 조회
+	 */
+	function procSocialloginAdminOidcDiscover()
+	{
+		$url = OidcProvider::getDiscoveryUrl(strval(Context::get('issuer')), strval(Context::get('discovery_url')));
+
+		$this->add('discovery_url', $url);
+		$this->add('metadata', OidcProvider::discover($url, true));
 	}
 
 	function procSocialloginAdminSetting()

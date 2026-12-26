@@ -1,4 +1,5 @@
 <load target="css/default.css" />
+{@\Rhymix\Modules\Sociallogin\Models\OidcProvider::loadStylesheet()}
 <include target="../../../member/skins/default/common_header.html" />
 <div cond="$XE_VALIDATOR_MESSAGE" class="message {$XE_VALIDATOR_MESSAGE_TYPE}">
 	<p>{$XE_VALIDATOR_MESSAGE}</p>
@@ -10,10 +11,11 @@
 	<div class="login-body">
 		<ul class="sns_login">
 			<li loop="$sns_services=> $key, $val">
-				<div id="sns_{$val->service}">
+				{@$oidc = \Rhymix\Modules\Sociallogin\Models\OidcProvider::getDisplay($val->service)}
+				<div id="sns_{$val->service}" class="sociallogin_{$val->service} sociallogin_oidc_button"|cond="$oidc">
 					<a href="{$val->auth_url}" class="loginBtn">
-						<span class="icon"></span>
-						<span class="buttonText">{\Rhymix\Modules\Sociallogin\Base::getServiceName($val->service)} Login</span>
+						<span class="icon"><img src="{$oidc->icon_url|escape}" alt="" referrerpolicy="no-referrer" cond="$oidc" /></span>
+						<span class="buttonText">{\Rhymix\Modules\Sociallogin\Base::getServiceName($val->service)|escape} Login</span>
 					</a>
 				</div>
 			</li>

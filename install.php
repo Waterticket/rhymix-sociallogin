@@ -4,6 +4,7 @@ namespace Rhymix\Modules\Sociallogin;
 
 use ModuleController;
 use ModuleModel;
+use Rhymix\Framework\DB;
 
 class Install extends Base
 {
@@ -61,7 +62,7 @@ class Install extends Base
 				return true;
 			}
 		}
-		return false;
+		return count(self::_getTablesToWiden()) > 0;
 	}
 
 	public function moduleUpdate()
@@ -79,6 +80,14 @@ class Install extends Base
 			if (ModuleModel::getTrigger($trigger[0], $this->module, $trigger[2], $trigger[3], $trigger[1]))
 			{
 				$oModuleController->deleteTrigger($trigger[0], $this->module, $trigger[2], $trigger[3], $trigger[1]);
+			}
+		}
+		foreach (self::_getTablesToWiden() as $table_name)
+		{
+			$output = DB::getInstance()->modifyColumn($table_name, 'service_id', 'varchar', 255, null, true);
+			if (!$output->toBool())
+			{
+				return $output;
 			}
 		}
 
@@ -104,5 +113,16 @@ class Install extends Base
 	public function recompileCache()
 	{
 		
+	}
+
+	/**
+	 * OpenID Connect의 sub는 최대 255자이므로 service_id 컬럼을 늘려야 하는 테이블 목록
+	 */
+	protected static function _getTablesToWiden(): array
+	{
+		return array_filter(['sociallogin', 'sociallogin_user'], function($table_name) {
+			$column = DB::getInstance()->getColumnInfo($table_name, 'service_id');
+			return $column && $column->dbtype === 'varchar' && $column->size < 255;
+		});
 	}
 }

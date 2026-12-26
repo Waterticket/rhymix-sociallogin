@@ -150,7 +150,16 @@ class User extends Base
 		$args->service_id = $id;
 		$args->service = $service;
 
-		return executeQuery('sociallogin.getMemberSns', $args)->data;
+		// DB는 대소문자를 구분하지 않으므로 다른 사람의 계정으로 로그인되지 않도록 ID가 정확히 일치하는지 확인
+		foreach (executeQueryArray('sociallogin.getMemberSns', $args)->data ?: [] as $sns_info)
+		{
+			if (strval($sns_info->service_id) === strval($id))
+			{
+				return $sns_info;
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -162,7 +171,16 @@ class User extends Base
 		$args->service_id = $id;
 		$args->service = $service;
 
-		return executeQuery('sociallogin.getSnsUser', $args)->data;
+		// getMemberSnsById()와 같은 이유로 ID가 정확히 일치하는지 확인
+		foreach (executeQueryArray('sociallogin.getSnsUser', $args)->data ?: [] as $sns_user)
+		{
+			if (strval($sns_user->service_id) === strval($id))
+			{
+				return $sns_user;
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -217,15 +235,16 @@ class User extends Base
 	public static function getSocialloginButtons($type = 'login')
 	{
 		$snsList = Config::getUseSNSList();
-		
+		OidcProvider::loadStylesheet();
+
 		$buff = [];
 		$buff[] = '<ul class="sociallogin_login">';
 		$signString = ($type === 'signup') ? 'Sign up' : 'Sign in';
 		foreach ($snsList as $key => $sns)
 		{
-			$serviceName = self::getServiceName($sns->name);
-			$buff[] = "<li><div class=\"sociallogin_{$sns->name}\">";
-			$buff[] = "<a class=\"loginBtn\" href=\"{$sns->auth_url}\"><span class=\"icon\"></span>";
+			$serviceName = escape($sns->title);
+			$buff[] = "<li><div class=\"sociallogin_{$sns->name}" . ($sns->is_oidc ? ' sociallogin_oidc_button' : '') . "\">";
+			$buff[] = "<a class=\"loginBtn\" href=\"{$sns->auth_url}\"><span class=\"icon\">" . ($sns->is_oidc ? '<img src="' . escape($sns->icon_url) . '" alt="" referrerpolicy="no-referrer" />' : '') . '</span>';
 			$buff[] = '<span class="buttonText"> ' . ($sns->name === 'naver' ? '네이버 아이디로 로그인' : "{$signString} with {$serviceName}") . '</span>';
 			$buff[] = '</a></div></li>';
 		}

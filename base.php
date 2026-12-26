@@ -54,7 +54,7 @@ class Base extends \ModuleObject
 			}
 
 			// 지원이 종료된 서비스가 기존 설정에 남아 있어도 무시
-			$config->sns_services = array_values(array_intersect($config->sns_services, self::$default_services));
+			$config->sns_services = array_values(array_intersect($config->sns_services, self::getAvailableServices($config)));
 
 			if (empty($config->sns_input_add_info))
 			{
@@ -72,10 +72,30 @@ class Base extends \ModuleObject
 	}
 
 	/**
+	 * 사용할 수 있는 서비스 목록 (기본 서비스와 등록된 OpenID Connect 제공자)
+	 */
+	public static function getAvailableServices(?object $config = null): array
+	{
+		return array_merge(self::$default_services, array_keys(Models\OidcProvider::getList($config)));
+	}
+
+	public static function isSupportedService(string $service, ?object $config = null): bool
+	{
+		return in_array($service, self::getAvailableServices($config), true);
+	}
+
+	/**
 	 * 화면에 표시할 서비스 이름. 내부 구분값 twitter는 호환을 위해 유지하고 이름만 X로 표시
+	 *
+	 * OpenID Connect 제공자의 이름은 관리자가 입력한 값이므로 출력할 때 이스케이프해야 함
 	 */
 	public static function getServiceName(string $service): string
 	{
+		if (Models\OidcProvider::isValidKey($service))
+		{
+			return (Models\OidcProvider::getProvider($service)->name ?? '') ?: 'OpenID Connect';
+		}
+
 		return $service === 'twitter' ? 'X' : ucfirst($service);
 	}
 
@@ -86,9 +106,14 @@ class Base extends \ModuleObject
 	 */
 	public static function getDriver(string $driver_name): Drivers\Base
 	{
-		if (!in_array($driver_name, self::$default_services, true))
+		if (!self::isSupportedService($driver_name))
 		{
 			throw new \Rhymix\Framework\Exceptions\InvalidRequest;
+		}
+
+		if (Models\OidcProvider::isValidKey($driver_name))
+		{
+			return Drivers\Oidc::getProviderInstance($driver_name);
 		}
 
 		$class_name = '\\Rhymix\\Modules\\Sociallogin\\Drivers\\' . ucfirst($driver_name);
@@ -197,9 +222,10 @@ class Base extends \ModuleObject
 					$info->msg = $info->msg ?: lang('sns_connect_login_success');
 					$args->content = sprintf(lang('sns_connect_exec_login'), $info->sns, Context::getLang($info->msg));
 				}
-				else
+				else if ($info->type == 'recheck')
 				{
-					//TODO(BJRambo): Add to log for recheck
+					$info->msg = $info->msg ?: lang('sns_connect_recheck_success');
+					$args->content = sprintf(lang('sns_connect_exec_recheck'), $info->sns, Context::getLang($info->msg));
 				}
 
 				break;

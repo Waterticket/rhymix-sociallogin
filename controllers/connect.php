@@ -18,6 +18,11 @@ use Rhymix\Modules\Sociallogin\Models\User as UserModel;
 class Connect extends Base
 {
 	/**
+	 * SNS에서 가져오는 프로필 이미지의 최대 크기 (바이트)
+	 */
+	public const PROFILE_IMAGE_MAX_SIZE = 5 * 1024 * 1024;
+
+	/**
 	 * @brief Callback
 	 **/
 	public function procSocialloginCallback()
@@ -310,13 +315,28 @@ class Connect extends Base
 					FileHandler::makeDir($tmp_dir);
 				}
 
-				$path_parts = pathinfo(parse_url($oDriver->getProfileImage(), PHP_URL_PATH));
+				// 이미지 종류는 회원 모듈에서 파일 내용으로 판별하므로, 외부 주소에 있는 확장자를 그대로 사용하지 않음
 				$randomString = \Rhymix\Framework\Security::getRandom(32);
-				$tmp_file = "{$tmp_dir}{$randomString}profile.{$path_parts['extension']}";
+				$tmp_file = "{$tmp_dir}{$randomString}profile.tmp";
 
-				if(\Rhymix\Framework\HTTP::download($oDriver->getProfileImage(), $tmp_file, 'GET', null, [], [], ['timeout' => 3])->getStatusCode() === 200)
+				// 검증하지 않은 주소로 이동하지 않도록 리다이렉트를 따라가지 않고, 5MB를 넘으면 중단
+				$response = \Rhymix\Framework\HTTP::download($oDriver->getProfileImage(), $tmp_file, 'GET', null, [], [], [
+					'timeout' => 3,
+					'allow_redirects' => false,
+					'progress' => function($total, $downloaded) {
+						if (max($total, $downloaded) > self::PROFILE_IMAGE_MAX_SIZE)
+						{
+							throw new \Rhymix\Framework\Exception('profile image is too large');
+						}
+					},
+				]);
+				if ($response->getStatusCode() === 200 && is_file($tmp_file) && filesize($tmp_file) <= self::PROFILE_IMAGE_MAX_SIZE)
 				{
 					$_SESSION['tmp_sociallogin_input_add_info']['profile_dir'] = $tmp_file;
+				}
+				elseif (file_exists($tmp_file))
+				{
+					FileHandler::removeFile($tmp_file);
 				}
 			}
 

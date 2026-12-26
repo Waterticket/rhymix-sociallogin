@@ -81,3 +81,13 @@
 .sociallogin_tiktok span.label {font-weight:bold;}
 .sociallogin_tiktok span.icon {background: url('../img/tiktok.svg'); display: inline-block;vertical-align: middle;width: 43px;height:40px;}
 .sociallogin_tiktok span.buttonText {display:inline-block;vertical-align:middle;padding-left:10px;}
+
+/* OpenID Connect (제공자별 색상은 관리자 설정에 따라 별도의 CSS 파일로 적용됨) */
+.sns_icon.sns_icon_oidc {padding-left:0;}
+.sns_icon.sns_icon_oidc img {width:20px;height:20px;margin-right:8px;object-fit:contain;vertical-align:middle;}
+.sociallogin_oidc_button .loginBtn {display:inline-block;background:#ffffff;color:#333333; min-width:200px; max-width:100%; box-sizing:border-box; padding-right:10px; border-radius:5px;text-align:left;overflow:hidden;white-space:nowrap;}
+.sociallogin_oidc_button a.loginBtn {text-decoration:none;}
+.sociallogin_oidc_button .loginBtn:hover {opacity:0.88;}
+.sociallogin_oidc_button span.icon {display:inline-block;vertical-align:middle;width:43px;height:40px;}
+.sociallogin_oidc_button span.icon img {display:block;width:24px;height:24px;margin:8px 0 0 12px;object-fit:contain;}
+.sociallogin_oidc_button span.buttonText {display:inline-block;vertical-align:middle;max-width:220px;padding-left:10px;overflow:hidden;text-overflow:ellipsis;}

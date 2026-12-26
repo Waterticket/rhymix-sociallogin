@@ -442,6 +442,18 @@ body.color_scheme_dark .sl-modern {
 	box-shadow: inset 0 0 0 1px var(--sl-border);
 }
 
+// OpenID Connect 제공자 (서비스 이름이 oidc 또는 oidc_*). 관리자가 지정한 색상은 별도의 CSS 파일로 덮어씀
+.sl-modern [class*="sl-icon-oidc"],
+.sl-modern [class*="sl-login-oidc"] {
+	background: var(--sl-surface);
+	color: var(--sl-text);
+	box-shadow: inset 0 0 0 1px var(--sl-border);
+}
+
+.sl-modern [class*="sl-login-oidc"] {
+	box-shadow: inset 0 0 0 1px var(--sl-field-border);
+}
+
 .sl-modern .sl-icon-naver svg {
 	width: 16px;
 	height: 16px;

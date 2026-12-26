@@ -49,6 +49,7 @@
 		<action name="dispSocialloginAdminMigration" class="Controllers\Admin" menu_index="sociallogin" />
 
 		<action name="procSocialloginAdminSettingApi" class="Controllers\Admin" />
+		<action name="procSocialloginAdminOidcDiscover" class="Controllers\Admin" />
 		<action name="procSocialloginAdminSetting" class="Controllers\Admin" />
 		<action name="procSocialloginAdminDeleteUnneededData" class="Controllers\Admin" />
 		<action name="procSocialloginAdminDeleteLogRecord" class="Controllers\Admin" />
