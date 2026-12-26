@@ -232,24 +232,26 @@ class User extends Base
 		return false;
 	}
 	
+	/**
+	 * 외부 레이아웃과 스킨에서 호출하는 소셜 로그인 버튼. 설정된 스킨의 _login_buttons 템플릿을 사용하고, 없으면 modern 스킨으로 대체
+	 *
+	 * @param string $type login 또는 signup (버튼 문구만 달라짐)
+	 */
 	public static function getSocialloginButtons($type = 'login')
 	{
-		$snsList = Config::getUseSNSList();
-		OidcProvider::loadStylesheet();
-
-		$buff = [];
-		$buff[] = '<ul class="sociallogin_login">';
-		$signString = ($type === 'signup') ? 'Sign up' : 'Sign in';
-		foreach ($snsList as $key => $sns)
+		// SNS 로그인을 사용하지 않거나 선택한 서비스가 없으면 출력하지 않음
+		if ((self::getConfig()->sns_login ?? '') !== 'Y' || !Config::isEnabled())
 		{
-			$serviceName = escape($sns->title);
-			$buff[] = "<li><div class=\"sociallogin_{$sns->name}" . ($sns->is_oidc ? ' sociallogin_oidc_button' : '') . "\">";
-			$buff[] = "<a class=\"loginBtn\" href=\"{$sns->auth_url}\"><span class=\"icon\">" . ($sns->is_oidc ? '<img src="' . escape($sns->icon_url) . '" alt="" referrerpolicy="no-referrer" />' : '') . '</span>';
-			$buff[] = '<span class="buttonText"> ' . ($sns->name === 'naver' ? '네이버 아이디로 로그인' : "{$signString} with {$serviceName}") . '</span>';
-			$buff[] = '</a></div></li>';
+			return '';
 		}
-		$buff[] = '</ul>';
-		
-		return implode('', $buff);
+
+		$skin_path = \Mobile::isFromMobilePhone() ? 'm.skins/' . self::getConfig()->mskin : 'skins/' . self::getConfig()->skin;
+		$oTemplate = new \Rhymix\Framework\Template('modules/sociallogin/' . $skin_path, '_login_buttons');
+		if (!$oTemplate->exists())
+		{
+			$oTemplate = new \Rhymix\Framework\Template('modules/sociallogin/skins/modern', '_login_buttons');
+		}
+		$oTemplate->setVars(['sns_button_type' => $type]);
+		return $oTemplate->compile();
 	}
 }

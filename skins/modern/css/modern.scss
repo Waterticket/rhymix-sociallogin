@@ -516,6 +516,12 @@ body.color_scheme_dark .sl-modern {
 	font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', sans-serif;
 }
 
+// 외부 레이아웃의 로그인 폼에 포함된 경우 (_login_buttons.blade.php)
+.sl-modern.sl-embed {
+	margin-top: 1rem;
+	padding: 0;
+}
+
 // 연결된 서비스 목록
 .sl-modern .sl-item {
 	display: flex;

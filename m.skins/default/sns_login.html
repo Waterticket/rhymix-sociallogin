@@ -12,7 +12,7 @@
 		<ul class="sns_login">
 			<li loop="$sns_services=> $key, $val">
 				{@$oidc = \Rhymix\Modules\Sociallogin\Models\OidcProvider::getDisplay($val->service)}
-				<div id="sns_{$val->service}" class="sociallogin_{$val->service} sociallogin_oidc_button"|cond="$oidc">
+				<div id="sns_{$val->service}" class="sociallogin_{$val->service}{$oidc ? ' sociallogin_oidc_button' : ''}">
 					<a href="{$val->auth_url}" class="loginBtn">
 						<span class="icon"><img src="{$oidc->icon_url|escape}" alt="" referrerpolicy="no-referrer" cond="$oidc" /></span>
 						<span class="buttonText">{\Rhymix\Modules\Sociallogin\Base::getServiceName($val->service)|escape} Login</span>
