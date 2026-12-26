@@ -121,6 +121,12 @@ class User extends Base
 			throw new Exception('already_logged');
 		}
 
+		// API 키가 없으면 SNS로 이동하지 않고 중단. 관리자가 설정 누락을 알 수 있도록 버튼은 숨기지 않음
+		if (!$oDriver->isConfigured())
+		{
+			throw new Exception(sprintf(lang('sociallogin.msg_api_key_not_configured'), escape(self::getServiceName($service))));
+		}
+
 		// 인증 메일 유효 시간
 		if (self::getConfig()->mail_auth_valid_hour)
 		{

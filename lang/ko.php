@@ -72,6 +72,7 @@ $lang->msg_kakao_access_denied = '카카오 로그인을 취소했습니다.';
 $lang->msg_kakao_api_error = '카카오 로그인 중 오류가 발생했습니다. 다시 시도해주세요. (%s)';
 $lang->msg_not_google_plus_user = 'Google Plus 사용자만 이용할 수 있습니다. Google Plus에 가입후 이용해주세요.';
 $lang->msg_not_support_service_login = '지원하지 않는 서비스입니다.';
+$lang->msg_api_key_not_configured = '%s 로그인에 필요한 API 키가 설정되지 않아 이용할 수 없습니다. 사이트 관리자에게 문의해주세요.';
 $lang->msg_errer_api_connect = 'API 통신 오류입니다. 재시도 해주세요.';
 $lang->msg_not_confirm_email_sns_for_sns = '이메일을 찾을 수 없습니다. 소셜로그인 사용시 소셜계정의 이메일 정보값은 필수입니다.';
 $lang->sns_follower_count = 'SNS 팔로워 수';

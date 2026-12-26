@@ -39,6 +39,15 @@ class Apple extends Base
 	}
 
 	/**
+	 * Apple은 클라이언트 시크릿 대신 팀 ID, 키 ID와 업로드한 키 파일을 사용
+	 */
+	public function isConfigured(): bool
+	{
+		return !empty($this->config->apple_client_id) && !empty($this->config->apple_team_id) && !empty($this->config->apple_file_key)
+			&& !empty($this->config->apple_file_path) && is_file($this->config->apple_file_path);
+	}
+
+	/**
 	 * @brief 인증 URL 생성
 	 */
 	function createAuthUrl(string $type = 'login'): string

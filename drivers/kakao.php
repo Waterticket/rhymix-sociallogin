@@ -8,6 +8,14 @@ class Kakao extends Base
 	const KAKAO_API_URI = 'https://kapi.kakao.com/';
 	
 	/**
+	 * 클라이언트 시크릿은 카카오에서 활성화한 경우에만 필요하므로 REST API 키만 확인
+	 */
+	public function isConfigured(): bool
+	{
+		return !empty($this->config->kakao_client_id);
+	}
+
+	/**
 	 * @brief Auth 로그인 링크를 생성
 	 * @param string $type
 	 * @return string

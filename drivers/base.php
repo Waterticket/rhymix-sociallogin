@@ -50,6 +50,14 @@ abstract class Base
 	}
 	
 	/**
+	 * 로그인에 필요한 API 키가 모두 설정되어 있는지 확인 (외부 요청 없이 설정값만 검사)
+	 */
+	public function isConfigured(): bool
+	{
+		return !empty($this->config->{$this->service . '_client_id'}) && !empty($this->config->{$this->service . '_client_secret'});
+	}
+
+	/**
 	 * @brief 인증 URL 생성 (SNS 로그인 URL)
 	 */
 	public function createAuthUrl(string $type = 'login'): string
