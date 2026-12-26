@@ -80,7 +80,14 @@ class EventHandlers extends Base
 
 		if(isset($_SESSION['tmp_sociallogin_input_add_info']['profile_dir']))
 		{
-			$oMemberController->insertProfileImage($obj->member_srl, $_SESSION['tmp_sociallogin_input_add_info']['profile_dir']);
+			// 프로필 이미지 등록에 실패해도 가입과 SNS 연결은 계속 진행
+			try
+			{
+				$oMemberController->insertProfileImage($obj->member_srl, $_SESSION['tmp_sociallogin_input_add_info']['profile_dir']);
+			}
+			catch (\Rhymix\Framework\Exception $e)
+			{
+			}
 
 			FileHandler::removeFile($_SESSION['tmp_sociallogin_input_add_info']['profile_dir']);
 		}

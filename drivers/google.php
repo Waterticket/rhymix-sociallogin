@@ -56,7 +56,7 @@ class Google extends Base
 
 		// 토큰 삽입
 		$accessValue['access'] = $token['access_token'];
-		$accessValue['refresh'] = $token['refresh_token'];
+		$accessValue['refresh'] = $token['refresh_token'] ?? null;
 
 		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('google', 'token', $accessValue);
 
@@ -152,73 +152,6 @@ class Google extends Base
 	function getProfileImage()
 	{
 		return \Rhymix\Modules\Sociallogin\Base::getDriverAuthData('google')->profile['profile_image'];
-	}
-
-	/**
-	 * @brief 프로필 확장 (가입시 추가 기입)
-	 */
-	function getProfileExtend()
-	{
-		// 프로필 체크
-		if (!$profile = \Rhymix\Modules\Sociallogin\Base::getDriverAuthData('google')->profile['etc'])
-		{
-			return new \stdClass;
-		}
-
-		$extend = new \stdClass;
-
-		// 서명 (자기 소개)
-		if ($profile['aboutMe'] || $profile['tagline'])
-		{
-			$extend->signature = $profile['aboutMe'] ?: $profile['tagline'];
-		}
-
-		// 홈페이지
-		if ($profile['urls'])
-		{
-			foreach ($profile['urls'] as $key => $val)
-			{
-				if ($val['type'] == 'other' && $val['value'])
-				{
-					$extend->homepage = $val['value'];
-
-					break;
-				}
-			}
-		}
-
-		// 생일
-		if ($profile['birthday'])
-		{
-			$extend->birthday = preg_replace('/[^0-9]*?/', '', $profile['birthday']);
-		}
-
-		// 성별
-		if ($profile['gender'] == 'male')
-		{
-			$extend->gender = lang('sociallogin.sns_gender_male');
-		}
-		else if ($profile['gender'] == 'female')
-		{
-			$extend->gender = lang('sociallogin.sns_gender_female');
-		}
-
-		// 연령대
-		if ($profile['ageRange']['min'] || $profile['ageRange']['max'])
-		{
-			if ($profile['ageRange']['min'] && $profile['ageRange']['max'])
-			{
-				$age = ($profile['ageRange']['min'] + $profile['ageRange']['max']) / 2;
-			}
-			else
-			{
-				$age = max($profile['ageRange']['min'], $profile['ageRange']['max']);
-			}
-
-			$extend->age = floor($age / 10) * 10 . '대';
-		}
-
-		return $extend;
 	}
 
 	/**
