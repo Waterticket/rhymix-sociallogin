@@ -10,6 +10,9 @@
 			<route route="callback/$service" priority="100" />
 		</action>
 
+		<action name="procSocialloginGoogleOneTapNonce" class="Controllers\Connect" standalone="true" />
+		<action name="procSocialloginGoogleOneTap" class="Controllers\Connect" standalone="true" />
+
 		<action name="dispSocialloginMemberSignup" class="Controllers\User" standalone="true">
 			<route route="social/signup" />
 		</action>

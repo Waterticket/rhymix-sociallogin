@@ -60,6 +60,7 @@ class Base extends \ModuleObject
 			$config->store_token = ($config->store_token ?? '') === 'Y' ? 'Y' : 'N';
 			$config->privacy_policy_url = $config->privacy_policy_url ?? '';
 			$config->verify_unverified_email = ($config->verify_unverified_email ?? '') === 'Y' ? 'Y' : 'N';
+			$config->use_google_one_tap = ($config->use_google_one_tap ?? '') === 'Y' ? 'Y' : 'N';
 
 			self::$config = $config;
 		}
@@ -205,6 +206,7 @@ class Base extends \ModuleObject
 				break;
 
 			case 'procSocialloginCallback' :
+			case 'procSocialloginGoogleOneTap' :
 				$args->category = $info->type;
 
 

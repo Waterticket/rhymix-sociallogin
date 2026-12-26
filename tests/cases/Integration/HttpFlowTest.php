@@ -103,6 +103,30 @@ class HttpFlowTest extends TestCase
 		$this->same([true, 1], [$this->_isLogged($again), Fixture::memberCount()], '다시 로그인하면 같은 회원이다');
 	}
 
+	public function testGoogleOneTapScreenAndRequests(): void
+	{
+		$tag = 'id="sociallogin_google_one_tap"';
+		$cookies = [];
+		$this->ok(!str_contains($this->_get('dispMemberLoginForm', $cookies)->body, $tag), '꺼져 있으면 표시하지 않는다');
+		$this->ok(!str_contains($this->_post('procSocialloginGoogleOneTapNonce', $cookies)->body, '"nonce"'), '꺼져 있으면 nonce를 발급하지 않는다');
+
+		Fixture::config(['use_google_one_tap' => 'Y', 'oidc_providers' => ['oidc' => Idp::provider(['issuer' => self::$_idp])]]);
+		$body = $this->_get('dispMemberLoginForm', $cookies)->body;
+		$this->ok(str_contains($body, $tag) && str_contains($body, 'google_one_tap.js') && str_contains($body, 'google-id'), '로그인하지 않은 방문자에게 표시한다');
+		$this->ok(!str_contains($body, 'google-secret'), '시크릿을 노출하지 않는다');
+
+		$headers = ['Origin: http://localhost', 'Sec-Fetch-Site: same-origin', 'X-AJAX-Compat: JSON'];
+		$nonce = json_decode($this->_post('procSocialloginGoogleOneTapNonce', $cookies, [], $headers)->body)->nonce ?? '';
+		$this->same(64, strlen($nonce));
+		$this->same($nonce, json_decode($this->_post('procSocialloginGoogleOneTapNonce', $cookies, [], $headers)->body)->nonce ?? '', '여러 탭에서 같은 값을 사용한다');
+		$this->ok(!str_contains($this->_post('procSocialloginGoogleOneTapNonce', $cookies, [], ['Origin: https://evil.test', 'Sec-Fetch-Site: cross-site', 'X-AJAX-Compat: JSON'])->body, $nonce), '다른 사이트의 요청');
+		$response = json_decode($this->_post('procSocialloginGoogleOneTap', $cookies, ['credential' => 'a.b.c'], $headers)->body);
+		$this->ok(($response->error ?? 0) !== 0 && str_contains($response->message ?? '', 'Google'), '잘못된 토큰은 안내 문구와 함께 거부한다');
+
+		$this->_login($cookies);
+		$this->ok(!str_contains($this->_get('dispSocialloginSnsManage', $cookies)->body, $tag), '로그인한 회원에게는 표시하지 않는다');
+	}
+
 	/** 공격자가 자신의 인증 결과를 다른 사람에게 열게 하는 로그인 CSRF */
 	public function testCallbackFromAnotherSession(): void
 	{

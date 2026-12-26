@@ -2,11 +2,15 @@
 
 namespace Rhymix\Modules\Sociallogin\Drivers;
 
+use Rhymix\Modules\Sociallogin\Models\IdToken;
+
 class Google extends Base
 {
 	const GOOGLE_AUTH_URI = 'https://accounts.google.com/o/oauth2/v2/auth';
 	const GOOGLE_OAUTH2_URI = 'https://oauth2.googleapis.com/';
 	const GOOGLE_USERINFO_URI = 'https://openidconnect.googleapis.com/v1/userinfo';
+	const GOOGLE_JWKS_URI = 'https://www.googleapis.com/oauth2/v3/certs';
+	const GOOGLE_ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
 
 	public function checkCredentials(): string
 	{
@@ -77,6 +81,28 @@ class Google extends Base
 	}
 
 	/**
+	 * Google One Tap에서 받은 ID 토큰을 검증하고 프로필을 저장
+	 *
+	 * 액세스 토큰은 발급되지 않으므로, 기존에 저장된 토큰을 유지하도록 null로 지정
+	 */
+	public function authenticateOneTap(string $credential, string $nonce): \BaseObject
+	{
+		try
+		{
+			$claims = IdToken::verify($credential, $this->config->google_client_id, self::GOOGLE_ISSUERS, self::GOOGLE_JWKS_URI, $nonce);
+		}
+		catch (\Throwable $e)
+		{
+			return new \BaseObject(-1, 'sociallogin.msg_google_one_tap_failed');
+		}
+
+		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('google', 'token', ['access' => null, 'refresh' => null]);
+		$this->_setProfile($claims);
+
+		return new \BaseObject();
+	}
+
+	/**
 	 * @brief 인증 후 프로필을 가져옴.
 	 * @return \BaseObject
 	 */
@@ -98,6 +124,16 @@ class Google extends Base
 			return new \BaseObject(-1, 'msg_errer_api_connect');
 		}
 
+		$this->_setProfile($profile);
+
+		return new \BaseObject();
+	}
+
+	/**
+	 * UserInfo 응답 또는 ID 토큰의 클레임을 프로필로 저장
+	 */
+	protected function _setProfile(array $profile): void
+	{
 		// 이메일 주소
 		if (!empty($profile['email']))
 		{
@@ -111,8 +147,6 @@ class Google extends Base
 		$profileValue['profile_image'] = $profile['picture'] ?? '';
 
 		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('google', 'profile', $profileValue);
-
-		return new \BaseObject();
 	}
 
 	/**

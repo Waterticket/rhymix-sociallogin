@@ -30,6 +30,7 @@
 					@include('_switch_field', ['name' => 'sns_suspended_account', 'title' => $lang->sns_suspended_account, 'description' => $lang->about_sns_suspended_account . '<br />' . $lang->msg_twitter_suspended_api_paid, 'value' => $config->sns_suspended_account ?? ''])
 					@include('_switch_field', ['name' => 'sns_keep_signed', 'title' => $lang->keep_signed, 'description' => $lang->about_sns_keep_signed, 'value' => $config->sns_keep_signed ?? ''])
 					@include('_switch_field', ['name' => 'use_for_phone_auth', 'title' => $lang->use_for_phone_auth, 'description' => $lang->about_use_for_phone_auth, 'value' => $config->use_for_phone_auth ?? ''])
+					@include('_switch_field', ['name' => 'use_google_one_tap', 'title' => $lang->use_google_one_tap, 'description' => $lang->about_use_google_one_tap . ($is_google_enabled ? '' : '<br /><strong>' . ($config->use_google_one_tap === 'Y' ? $lang->msg_google_one_tap_suspended : $lang->msg_google_one_tap_disabled) . '</strong>'), 'value' => $config->use_google_one_tap, 'disabled' => !$is_google_enabled && $config->use_google_one_tap !== 'Y'])
 				</section>
 			</div>
 			<div>

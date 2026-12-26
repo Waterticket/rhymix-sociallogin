@@ -132,6 +132,7 @@ class Admin extends Base
 		Context::set('mskin_list', getModel('module')->getSkins($this->module_path, 'm.skins'));
 		Context::set('unneeded_data_count', self::_countUnneededData());
 		Context::set('use_email_confirm', \MemberModel::getMemberConfig()->enable_confirm === 'Y');
+		Context::set('is_google_enabled', in_array('google', self::getConfig()->sns_services, true));
 
 		$this->setTemplateFile('setting');
 	}
@@ -714,6 +715,7 @@ class Admin extends Base
 			'sns_keep_signed',
 			'use_for_phone_auth',
 			'verify_unverified_email',
+			'use_google_one_tap',
 			'store_token',
 			'privacy_policy_url',
 		);
@@ -729,6 +731,9 @@ class Admin extends Base
 		$args->verify_unverified_email = ($args->verify_unverified_email ?? '') === 'Y' && \MemberModel::getMemberConfig()->enable_confirm === 'Y' ? 'Y' : 'N';
 
 		$config = self::getConfig();
+
+		// Google 서비스가 꺼져 있으면 새로 켤 수 없음. 이미 켜져 있으면 유지하거나 끌 수만 있음
+		$args->use_google_one_tap = ($args->use_google_one_tap ?? '') === 'Y' && ($config->use_google_one_tap === 'Y' || in_array('google', $config->sns_services, true)) ? 'Y' : 'N';
 
 		foreach ($config_names as $val)
 		{

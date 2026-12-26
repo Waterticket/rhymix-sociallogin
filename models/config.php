@@ -37,6 +37,15 @@ class Config extends Base
 		return self::getConfig()->verify_unverified_email === 'Y' && \MemberModel::getMemberConfig()->enable_confirm === 'Y';
 	}
 
+	/**
+	 * Google One Tap을 표시할 수 있는지 검사. Google 서비스를 끄거나 삭제해도 One Tap 설정은 유지되므로 함께 확인
+	 */
+	public static function isGoogleOneTapAvailable(): bool
+	{
+		$config = self::getConfig();
+		return $config->use_google_one_tap === 'Y' && ($config->sns_login ?? '') === 'Y' && in_array('google', $config->sns_services, true) && !empty($config->google_client_id);
+	}
+
 	public static function getUseSNSList($type = 'login')
 	{
 		$config = self::getConfig();

@@ -4,6 +4,7 @@ namespace Rhymix\Modules\Sociallogin\Tests\Cases\Integration;
 
 use Rhymix\Framework\DB;
 use Rhymix\Modules\Sociallogin\Base;
+use Rhymix\Modules\Sociallogin\Models\Config;
 use Rhymix\Modules\Sociallogin\Models\OidcProvider;
 use Rhymix\Modules\Sociallogin\Models\Service;
 use Rhymix\Modules\Sociallogin\Tests\Lib\Fixture;
@@ -157,6 +158,31 @@ class AdminTest extends TestCase
 		$this->_call('procSocialloginAdminSetting');
 		$this->same(['', 'N'], [Fixture::savedConfig()->privacy_policy_url, Fixture::savedConfig()->verify_unverified_email], '모두 비우고 저장');
 		$this->same(['google-secret', Fixture::CONFIG['sns_services']], [Fixture::savedConfig()->google_client_secret, Fixture::savedConfig()->sns_services], '서비스 설정은 유지한다');
+	}
+
+	/** Google 서비스를 꺼도 One Tap 설정은 유지되지만, 한 번 끄면 Google을 켜기 전까지 다시 켤 수 없다. */
+	public function testGoogleOneTapNeedsGoogle(): void
+	{
+		$save = function(string $value) {
+			$this->_call('procSocialloginAdminSetting', ['sns_login' => 'Y'] + ($value === 'Y' ? ['use_google_one_tap' => 'Y'] : []));
+			return Fixture::savedConfig()->use_google_one_tap;
+		};
+		$this->same('N', Base::getConfig()->use_google_one_tap, '기본값');
+		Fixture::config(['sns_services' => ['naver']]);
+		$this->same('N', $save('Y'), 'Google이 꺼져 있으면 켤 수 없다');
+
+		foreach (['끄기' => ['procSocialloginAdminToggleService', ['service' => 'google', 'enabled' => 'N']], '삭제' => ['procSocialloginAdminDeleteService', ['service' => 'google']]] as $label => [$act, $vars])
+		{
+			Fixture::config();
+			$this->same('Y', $save('Y'), "{$label}: Google이 켜져 있으면 켤 수 있다");
+			$this->_call($act, $vars);
+			$this->same('Y', Fixture::savedConfig()->use_google_one_tap, "{$label}: 설정은 유지한다");
+			Fixture::newRequest();
+			$this->same(false, Config::isGoogleOneTapAvailable(), "{$label}: 표시하지 않는다");
+			$this->same('Y', $save('Y'), "{$label}: 다른 설정을 저장해도 유지한다");
+			$this->same('N', $save('N'), "{$label}: 끌 수 있다");
+			$this->same('N', $save('Y'), "{$label}: 다시 켤 수 없다");
+		}
 	}
 
 	// ---- 연결 테스트 ----

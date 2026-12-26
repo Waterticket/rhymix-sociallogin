@@ -215,6 +215,79 @@ class Connect extends Base
 	}
 
 	/**
+	 * Google One Tap에 사용할 nonce 발급. 여러 탭을 열어도 사용할 수 있도록 로그인에 사용하기 전까지 같은 값을 유지
+	 *
+	 * 비로그인 페이지가 캐시되어도 문제가 없도록 페이지에 넣지 않고 따로 요청
+	 */
+	public function procSocialloginGoogleOneTapNonce()
+	{
+		if ($this->user->isMember() || !ConfigModel::isGoogleOneTapAvailable())
+		{
+			throw new InvalidRequest;
+		}
+
+		$this->add('nonce', $_SESSION['sociallogin_one_tap_nonce'] ??= \Rhymix\Framework\Security::getRandom(64, 'alnum'));
+	}
+
+	/**
+	 * Google One Tap에서 받은 ID 토큰으로 로그인 또는 가입 (AJAX)
+	 */
+	public function procSocialloginGoogleOneTap()
+	{
+		if ($this->user->isMember())
+		{
+			throw new Exception('already_logged');
+		}
+		if (!ConfigModel::isGoogleOneTapAvailable())
+		{
+			throw new InvalidRequest;
+		}
+
+		// 같은 토큰을 다시 사용할 수 없도록 검증 결과와 관계없이 nonce를 제거
+		$nonce = $_SESSION['sociallogin_one_tap_nonce'] ?? '';
+		unset($_SESSION['sociallogin_one_tap_nonce']);
+
+		$oDriver = $this->getDriver('google');
+		$credential = Context::get('credential');
+		$output = $oDriver->authenticateOneTap(is_string($credential) ? $credential : '', $nonce);
+		if ($output->toBool())
+		{
+			// 추가 정보를 입력하고 가입을 마친 후 이동할 주소에 사용
+			$current_mid = Context::get('current_mid');
+			$_SESSION['sociallogin_current']['mid'] = is_string($current_mid) ? $current_mid : '';
+
+			$request_method = Context::getRequestMethod();
+			try
+			{
+				$output = $this->loginSns($oDriver);
+			}
+			finally
+			{
+				// 가입 처리 중 POST로 바뀐 요청 방식을 되돌려야 JSON으로 응답할 수 있음
+				Context::setRequestMethod($request_method);
+			}
+		}
+
+		// 로그 기록
+		$info = new \stdClass;
+		$info->msg = $output->toBool() ? null : $output->getMessage();
+		$info->type = 'login';
+		$info->sns = 'google One Tap';
+		self::logRecord($this->act, $info);
+
+		if (!$output->toBool())
+		{
+			throw new Exception($output->getMessage());
+		}
+
+		// 약관 동의 등 추가 절차가 없고 로그인 후 이동할 주소도 설정하지 않았으면, 보고 있던 페이지를 새로고침하도록 비워 둠
+		if (!$this->getRedirectUrl() && $after_login_url = MemberModel::getMemberConfig()->after_login_url ?? '')
+		{
+			$this->setRedirectUrl($after_login_url);
+		}
+	}
+
+	/**
 	 * 관리자의 연결 테스트 결과를 세션에 저장하고 테스트 화면으로 이동. 가입, 로그인, 연결은 하지 않음
 	 *
 	 * 카카오처럼 토큰을 파기하면 앱 연결까지 끊는 서비스가 있으므로, 관리자의 기존 연결이 끊기지 않도록 토큰은 파기하지 않고 버리기만 함

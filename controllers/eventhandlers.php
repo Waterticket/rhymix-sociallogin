@@ -6,18 +6,33 @@ use Context;
 use FileHandler;
 use MemberController;
 use Rhymix\Modules\Sociallogin\Base;
+use Rhymix\Modules\Sociallogin\Models\Config as ConfigModel;
 use Rhymix\Modules\Sociallogin\Models\User as UserModel;
 
 class EventHandlers extends Base
 {
 	/**
-	 * Add member menu for SNS management.
+	 * Add member menu for SNS management, or show Google One Tap to guests.
 	 */
 	public function triggerAfterModuleObject(&$oModule)
 	{
 		if ($this->user->isMember() && (self::getConfig()->sns_manage ?? '') === 'Y')
 		{
 			MemberController::getInstance()->addMemberMenu('dispSocialloginSnsManage', 'sns_manage');
+		}
+
+		// 관리자 로그인 화면과, 진행 중인 가입이 취소될 수 있는 소셜로그인 화면에는 표시하지 않음
+		if (!$this->user->isMember() && Context::getResponseMethod() === 'HTML' && str_starts_with(strval($oModule->act), 'disp')
+			&& !in_array($oModule->module, ['admin', 'sociallogin'], true) && Context::get('module') !== 'admin'
+			&& ConfigModel::isGoogleOneTapAvailable() && !isCrawler())
+		{
+			Context::loadFile(['./modules/sociallogin/views/js/google_one_tap.js', 'body']);
+			Context::addHtmlFooter('<script type="application/json" id="sociallogin_google_one_tap">' . json_encode([
+				'client_id' => self::getConfig()->google_client_id,
+				'mid' => strval(Context::get('mid')),
+				// 로그인이나 가입 화면은 로그인한 후 새로고침하면 오류가 표시되므로 첫 화면으로 이동
+				'return_url' => $oModule->module === 'member' ? getNotEncodedUrl('') : '',
+			], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) . '</script>');
 		}
 	}
 
