@@ -1,64 +1,316 @@
-/* 데이터 삭제 */
-function deleteDate(date_srl)
-{
-	get_by_id('date_srl').value = date_srl;
-    var dF = get_by_id('deleteForm');
-	dF.submit();
-}
-
-/* OpenID Connect 제공자 정보 불러오기 */
+/* 소셜로그인 관리자 화면 */
 document.addEventListener('DOMContentLoaded', function() {
-	const button = document.getElementById('oidc_discover');
-	if (!button) {
+	const root = document.querySelector('.sl-admin');
+	if (!root) {
 		return;
 	}
 
-	const issuer = document.getElementById('oidc_issuer');
-	const discoveryUrl = document.getElementById('oidc_discovery_url');
-	const result = document.getElementById('oidc_discover_result');
-
-	// 발급자를 바꾸면 이전 제공자의 Discovery URL이 남지 않도록 비움
-	issuer.addEventListener('input', function() {
-		discoveryUrl.value = '';
-	});
-
-	// 서버의 업로드 용량 제한을 넘은 파일은 코어가 요청에서 제외하여 서버에서 알 수 없으므로 전송하기 전에 확인
-	const icon = document.getElementById('oidc_icon_upload');
-	icon.addEventListener('change', function() {
-		const tooLarge = icon.files.length > 0 && icon.files[0].size > Number(icon.getAttribute('data-max-size'));
-		icon.setCustomValidity(tooLarge ? icon.getAttribute('data-too-large') : '');
-		icon.reportValidity();
-	});
-
-	button.addEventListener('click', function() {
-		button.disabled = true;
-		result.hidden = true;
-
-		window.exec_json('sociallogin.procSocialloginAdminOidcDiscover', {
-			issuer: issuer.value,
-			discovery_url: discoveryUrl.value
-		}, function(data) {
-			button.disabled = false;
-
-			// 발급자 주소에서 유추할 수 없는 주소로 조회했다면 로그인할 때도 같은 주소를 사용하도록 저장
-			const metadata = data.metadata;
-			if (data.discovery_url !== metadata.issuer.replace(/\/+$/, '') + '/.well-known/openid-configuration') {
-				discoveryUrl.value = data.discovery_url;
-			}
-			issuer.value = metadata.issuer;
-
-			// 직접 지정한 값으로 저장되지 않도록 조회한 엔드포인트는 안내 문구로만 표시
-			document.querySelectorAll('#oidc_manual_endpoints [data-endpoint]').forEach(function(input) {
-				input.placeholder = metadata[input.getAttribute('data-endpoint')] || '';
-			});
-			document.getElementById('oidc_manual_endpoints').open = true;
-			result.hidden = false;
-		}, function(data) {
-			button.disabled = false;
-			if (!data || !data.message) {
-				window.alert(button.getAttribute('data-failed'));
-				return false;
+	/* 삭제하기 전에 확인 */
+	root.querySelectorAll('form[data-confirm]').forEach(function(form) {
+		form.addEventListener('submit', function(event) {
+			if (!window.confirm(form.dataset.confirm)) {
+				event.preventDefault();
 			}
 		});
 	});
+
+	/* 서비스 선택 창 */
+	root.querySelectorAll('[data-dialog]').forEach(function(button) {
+		const dialog = document.getElementById(button.dataset.dialog);
+		button.addEventListener('click', function() {
+			dialog.showModal();
+		});
+	});
+	root.querySelectorAll('dialog').forEach(function(dialog) {
+		dialog.addEventListener('click', function(event) {
+			// 창 바깥(배경)을 눌렀을 때도 닫음
+			const rect = dialog.getBoundingClientRect();
+			const outside = event.target === dialog && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom);
+			if (outside || event.target.closest('[data-dialog-close]')) {
+				dialog.close();
+			}
+		});
+	});
+
+	/* 서비스 켜고 끄기 */
+	root.querySelectorAll('[data-toggle-service]').forEach(function(input) {
+		const error = document.getElementById('service_error');
+		const state = input.closest('label').querySelector('[data-state]');
+
+		input.addEventListener('change', function() {
+			input.disabled = true;
+			error.hidden = true;
+			Rhymix.ajax('sociallogin.procSocialloginAdminToggleService', {
+				service: input.dataset.toggleService,
+				enabled: input.checked ? 'Y' : 'N'
+			}, function() {
+				input.disabled = false;
+				state.textContent = input.checked ? state.dataset.on : state.dataset.off;
+			}, function(data) {
+				input.disabled = false;
+				input.checked = !input.checked;
+				error.textContent = getErrorMessage(data, error);
+				error.hidden = false;
+			});
+		});
+	});
+
+	/* 주소 복사 */
+	root.querySelectorAll('[data-copy]').forEach(function(button) {
+		const label = button.textContent;
+		button.addEventListener('click', function() {
+			const input = document.getElementById(button.dataset.copy);
+			input.select();
+			// 보안 연결이 아니면 navigator.clipboard를 사용할 수 없음
+			(navigator.clipboard ? navigator.clipboard.writeText(input.value) : Promise.reject()).catch(function() {
+				if (!document.execCommand('copy')) {
+					throw new Error('copy failed');
+				}
+			}).then(function() {
+				button.textContent = button.dataset.copied;
+				window.setTimeout(function() {
+					button.textContent = label;
+				}, 1500);
+			}, function() {
+				// 주소가 선택되어 있으므로 직접 복사할 수 있음
+			});
+		});
+	});
+
+	/* 시크릿 표시 */
+	root.querySelectorAll('[data-reveal]').forEach(function(button) {
+		const label = button.textContent;
+		button.addEventListener('click', function() {
+			const input = document.getElementById(button.dataset.reveal);
+			input.type = input.type === 'password' ? 'text' : 'password';
+			button.textContent = input.type === 'password' ? label : button.dataset.hide;
+		});
+	});
+
+	const wizard = root.querySelector('[data-wizard]');
+	if (wizard) {
+		initWizard(wizard);
+	}
+	if (document.getElementById('oidc_discover')) {
+		initOidcForm();
+	}
+
+	function getErrorMessage(data, element) {
+		return data && data.error && data.message ? data.message : element.dataset.failed;
+	}
+
+	/* 단계별 입력 */
+	function initWizard(form) {
+		const isNew = form.dataset.new === 'Y';
+		const steps = Array.from(form.querySelectorAll('[data-step]'));
+		const tabs = Array.from(form.querySelectorAll('[data-goto]'));
+		const prev = form.querySelector('[data-prev]');
+		const next = form.querySelector('[data-next]');
+		const save = form.querySelector('[data-save]');
+		const error = form.querySelector('[data-error]');
+		let current = Number(form.dataset.wizard);
+		let reached = current;
+
+		function show(index) {
+			current = index;
+			reached = Math.max(reached, index);
+			steps.forEach(function(step, i) {
+				step.hidden = i !== index;
+			});
+			tabs.forEach(function(tab, i) {
+				tab.disabled = isNew && i > reached;
+				tab.classList.toggle('is-done', isNew && i < index);
+				if (i === index) {
+					tab.setAttribute('aria-current', 'step');
+				} else {
+					tab.removeAttribute('aria-current');
+				}
+			});
+			prev.hidden = index === 0;
+			next.hidden = index === steps.length - 1;
+			save.hidden = isNew && !next.hidden;
+			error.hidden = true;
+		}
+
+		function move(index) {
+			show(index);
+			steps[index].querySelector('.sla-step-title').focus();
+		}
+
+		// 숨겨진 단계에는 브라우저의 오류 안내를 표시할 수 없으므로, 해당 단계로 이동한 후 표시
+		function validate(index) {
+			const invalid = Array.from(steps[index].querySelectorAll('input, select')).find(function(input) {
+				return !input.checkValidity();
+			});
+			if (!invalid) {
+				return true;
+			}
+			show(index);
+			const details = invalid.closest('details');
+			if (details) {
+				details.open = true;
+			}
+			invalid.classList.add('is-invalid');
+			invalid.reportValidity();
+			return false;
+		}
+
+		function goTo(index) {
+			// 앞으로 갈 때만 지나가는 단계의 입력을 확인
+			for (let i = current; i < index; i++) {
+				if (!validate(i)) {
+					return;
+				}
+			}
+			move(index);
+		}
+
+		form.addEventListener('input', function(event) {
+			event.target.classList.remove('is-invalid');
+		});
+		tabs.forEach(function(tab, i) {
+			tab.addEventListener('click', function() {
+				goTo(i);
+			});
+		});
+		prev.addEventListener('click', function() {
+			move(current - 1);
+		});
+		next.addEventListener('click', function() {
+			goTo(current + 1);
+		});
+
+		// 코어는 저장 버튼을 누르면 3초 동안 비활성화하므로, 입력 오류를 고친 후 바로 다시 저장할 수 있도록 제외 (중복 저장은 아래에서 방지)
+		save.addEventListener('click', function(event) {
+			event.stopPropagation();
+		});
+
+		form.addEventListener('submit', function(event) {
+			event.preventDefault();
+			// 마지막 단계 전에 Enter 키를 누르면 다음 단계로 이동
+			if (save.hidden) {
+				goTo(current + 1);
+				return;
+			}
+			if (save.disabled || !steps.every(function(step, i) { return validate(i); })) {
+				return;
+			}
+
+			save.disabled = true;
+			error.hidden = true;
+			Rhymix.ajax(null, new FormData(form), function(data) {
+				window.location.href = data.redirect_url.replace(/&amp;/g, '&');
+			}, function(data) {
+				save.disabled = false;
+				error.textContent = getErrorMessage(data, error);
+				error.hidden = false;
+			});
+		});
+	}
+
+	/* OpenID Connect */
+	function initOidcForm() {
+		const button = document.getElementById('oidc_discover');
+		const issuer = document.getElementById('oidc_issuer');
+		const discoveryUrl = document.getElementById('oidc_discovery_url');
+		const result = document.getElementById('oidc_discover_result');
+
+		function showResult(message, isError) {
+			result.textContent = message;
+			result.classList.toggle('is-error', isError);
+			result.hidden = false;
+		}
+
+		// 발급자를 바꾸면 이전 제공자의 Discovery URL이 남지 않도록 비움
+		issuer.addEventListener('input', function() {
+			discoveryUrl.value = '';
+			issuer.required = true;
+			result.hidden = true;
+		});
+		discoveryUrl.addEventListener('input', function() {
+			issuer.required = discoveryUrl.value === '';
+		});
+
+		button.addEventListener('click', function() {
+			button.disabled = true;
+			result.hidden = true;
+
+			Rhymix.ajax('sociallogin.procSocialloginAdminOidcDiscover', {
+				issuer: issuer.value,
+				discovery_url: discoveryUrl.value
+			}, function(data) {
+				button.disabled = false;
+
+				// 발급자 주소에서 유추할 수 없는 주소로 조회했다면 로그인할 때도 같은 주소를 사용하도록 저장
+				const metadata = data.metadata;
+				if (data.discovery_url !== metadata.issuer.replace(/\/+$/, '') + '/.well-known/openid-configuration') {
+					discoveryUrl.value = data.discovery_url;
+				}
+				issuer.value = metadata.issuer;
+				issuer.classList.remove('is-invalid');
+
+				// 직접 지정한 값으로 저장되지 않도록 조회한 엔드포인트는 안내 문구로만 표시
+				document.querySelectorAll('#oidc_manual_endpoints [data-endpoint]').forEach(function(input) {
+					input.placeholder = metadata[input.dataset.endpoint] || '';
+				});
+				showResult(result.dataset.success, false);
+			}, function(data) {
+				button.disabled = false;
+				showResult(getErrorMessage(data, button), true);
+			});
+		});
+
+		// 공개 클라이언트(none)는 Client Secret을 사용하지 않고 PKCE를 항상 사용
+		const method = document.getElementById('oidc_auth_method');
+		const secret = document.getElementById('oidc_client_secret');
+		const pkce = document.getElementById('use_pkce');
+		let usePkce = pkce.checked;
+		function updateMethod() {
+			const isPublic = method.value === 'none';
+			document.getElementById('oidc_secret_field').hidden = isPublic;
+			secret.required = !isPublic && secret.dataset.saved === 'N';
+			pkce.checked = isPublic || usePkce;
+			pkce.disabled = isPublic;
+		}
+		method.addEventListener('change', updateMethod);
+		pkce.addEventListener('change', function() {
+			usePkce = pkce.checked;
+		});
+		updateMethod();
+
+		// 서버의 업로드 용량 제한을 넘은 파일은 코어가 요청에서 제외하여 서버에서 알 수 없으므로 전송하기 전에 확인
+		const icon = document.getElementById('oidc_icon_upload');
+		icon.addEventListener('change', function() {
+			const tooLarge = icon.files.length > 0 && icon.files[0].size > Number(icon.dataset.maxSize);
+			icon.setCustomValidity(tooLarge ? icon.dataset.tooLarge : '');
+			icon.reportValidity();
+		});
+
+		// 선택한 방식의 아이콘 입력란만 표시. URL을 선택하면 골라 둔 파일을 검사하거나 전송하지 않도록 비활성화
+		function updateIconType() {
+			const type = document.querySelector('input[name="icon_type"]:checked').value;
+			document.querySelectorAll('[data-icon-type]').forEach(function(panel) {
+				panel.hidden = panel.dataset.iconType !== type;
+			});
+			icon.disabled = type !== 'upload';
+		}
+		document.querySelectorAll('input[name="icon_type"]').forEach(function(input) {
+			input.addEventListener('change', updateIconType);
+		});
+		updateIconType();
+
+		/* 버튼 색상 선택 */
+		document.querySelectorAll('[data-color-for]').forEach(function(picker) {
+			const input = document.getElementById(picker.dataset.colorFor);
+			picker.addEventListener('input', function() {
+				input.value = picker.value;
+				input.classList.remove('is-invalid');
+			});
+			input.addEventListener('input', function() {
+				if (input.checkValidity() && input.value) {
+					picker.value = input.value;
+				}
+			});
+		});
+	}
 });

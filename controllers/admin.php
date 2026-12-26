@@ -8,12 +8,15 @@ use Rhymix\Framework\DB;
 use Rhymix\Framework\Exception;
 use Rhymix\Modules\Sociallogin\Base;
 use Rhymix\Modules\Sociallogin\Models\OidcProvider;
+use Rhymix\Modules\Sociallogin\Models\Service;
 
 class Admin extends Base
 {
 	function init()
 	{
 		Context::set('config', self::getConfig());
+		// 마이그레이션 탭은 가져올 소셜XE 테이블이 있을 때만 표시
+		Context::set('exists_socialxe', DB::getInstance()->isTableExists('socialxe'));
 
 		if ($this->module_config->delete_auto_log_record)
 		{
@@ -24,15 +27,62 @@ class Admin extends Base
 
 		$this->setTemplatePath($this->module_path . 'views');
 		Context::loadFile([$this->module_path . 'views/js/sociallogin_admin.js', 'body']);
+		Context::loadFile([$this->module_path . 'views/css/admin.scss']);
 	}
 
+	/**
+	 * 서비스 설정 (추가된 서비스 목록)
+	 */
 	function dispSocialloginAdminSettingApi()
 	{
-		// 여러 제공자를 저장할 수 있지만 현재 화면에서는 기본 제공자(oidc)만 편집
-		Context::set('oidc_provider', OidcProvider::getProvider('oidc') ?? (object)OidcProvider::DEFAULTS);
-		Context::set('oidc_display', OidcProvider::getDisplay('oidc'));
+		$service_list = Service::getList();
+		Context::set('service_list', $service_list);
 
-		$this->setTemplateFile('api_setting');
+		$service_choices = [];
+		foreach (array_keys(Service::FIELDS) as $service)
+		{
+			$service_choices[$service] = (object)['title' => self::getServiceName($service), 'is_added' => isset($service_list[$service])];
+		}
+		Context::set('service_choices', $service_choices);
+
+		$this->setTemplateFile('service_list');
+	}
+
+	/**
+	 * 서비스 추가 및 수정
+	 */
+	function dispSocialloginAdminServiceForm()
+	{
+		$service = strval(Context::get('service'));
+		if ($service === Service::NEW_OIDC)
+		{
+			$service = Service::getNextOidcKey();
+		}
+		elseif (!self::isSupportedService($service))
+		{
+			throw new \Rhymix\Framework\Exceptions\TargetNotFound;
+		}
+
+		$is_oidc = OidcProvider::isValidKey($service);
+		Context::set('service_key', $service);
+		Context::set('is_new', !Service::isRegistered($service));
+		Context::set('service_title', $is_oidc ? (OidcProvider::getProvider($service)->name ?? '') ?: 'OpenID Connect' : self::getServiceName($service));
+		Context::set('manual_url', Service::MANUAL_URLS[$is_oidc ? 'oidc' : $service]);
+		Context::set('console_url', Service::CONSOLE_URLS[$service] ?? '');
+		Context::set('urls_to_register', Service::getUrlsToRegister($service));
+
+		if ($is_oidc)
+		{
+			Context::set('oidc_provider', OidcProvider::getProvider($service) ?? (object)OidcProvider::DEFAULTS);
+			Context::set('oidc_display', OidcProvider::getDisplay($service));
+		}
+		else
+		{
+			Context::set('service_fields', Service::FIELDS[$service]);
+			Context::set('has_apple_file', $service === 'apple' && self::_getAppleSecurityFile());
+		}
+
+		$this->setTemplateFile($is_oidc ? 'service_form_oidc' : 'service_form');
 	}
 
 	function dispSocialloginAdminSetting()
@@ -41,7 +91,6 @@ class Admin extends Base
 		Context::set('mlayout_list', getModel('layout')->getLayoutList(0, 'M'));
 		Context::set('skin_list', getModel('module')->getSkins($this->module_path));
 		Context::set('mskin_list', getModel('module')->getSkins($this->module_path, 'm.skins'));
-		Context::set('available_services', self::getAvailableServices());
 		Context::set('unneeded_data_count', self::_countUnneededData());
 
 		$this->setTemplateFile('setting');
@@ -126,144 +175,261 @@ class Admin extends Base
 
 	function dispSocialloginAdminMigration()
 	{
-		$oDB = DB::getInstance();
-
-		Context::set('exists_sociallogin', $oDB->isTableExists('sociallogin'));
-		Context::set('exists_socialxe', $oDB->isTableExists('socialxe'));
+		Context::set('exists_sociallogin', DB::getInstance()->isTableExists('sociallogin'));
 		$this->setTemplateFile('migration');
 	}
 
-	function procSocialloginAdminSettingApi()
+	/**
+	 * 서비스 추가 및 수정
+	 */
+	function procSocialloginAdminSaveService()
 	{
 		$args = Context::getRequestVars();
 
 		// 저장에 실패했을 때 코어가 입력값을 세션과 화면에 복원하면서 시크릿을 노출하지 않도록 요청에서 제거 ($args에는 남아 있음)
-		Context::set('oidc_client_secret', '', true);
+		Context::set('client_secret', '', true);
 
-		$config_names = array(
-			'twitter_client_id',
-			'twitter_client_secret',
-			'google_client_id',
-			'google_client_secret',
-			'naver_client_id',
-			'naver_client_secret',
-			'kakao_client_id',
-			'kakao_client_secret',
-			'apple_client_id',
-			'apple_team_id',
-			'apple_file_key',
-		);
+		$service = strval($args->service ?? '');
+		$is_oidc = OidcProvider::isValidKey($service);
+		$is_new = ($args->is_new ?? '') === 'Y';
+		if (!$is_oidc && !in_array($service, self::$default_services, true))
+		{
+			throw new \Rhymix\Framework\Exceptions\InvalidRequest;
+		}
+		if ($is_new && ($is_oidc ? $service !== Service::getNextOidcKey() : Service::isRegistered($service)))
+		{
+			throw new Exception('sociallogin.msg_service_already_added');
+		}
+		if (!$is_new && !Service::isRegistered($service))
+		{
+			throw new \Rhymix\Framework\Exceptions\TargetNotFound;
+		}
 
 		$config = self::getConfig();
+		$old_provider = $is_oidc ? OidcProvider::getProvider($service) : null;
+		$old_apple_file = $service === 'apple' ? self::_getAppleSecurityFile() : false;
 
-		// 잘못된 값이 있으면 다른 설정이나 파일을 변경하기 전에 중단
-		$current_provider = OidcProvider::getProvider('oidc');
-		$provider = null;
-		if (isset($args->oidc_token_endpoint_auth_method))
+		if ($is_oidc)
 		{
-			$input = [];
-			foreach (get_object_vars($args) as $key => $val)
+			OidcProvider::setProvider($config, $service, $provider = self::_getProviderFromRequest($args, $old_provider));
+		}
+		else
+		{
+			$values = [];
+			foreach (Service::FIELDS[$service] as $name => $field)
 			{
-				if (str_starts_with($key, 'oidc_'))
+				$values[$service . '_' . $name] = trim(strval($args->{$name} ?? ''));
+				if ($values[$service . '_' . $name] === '' && empty($field['optional']))
 				{
-					$input[substr($key, 5)] = $val;
+					throw new Exception(sprintf(lang('sociallogin.msg_service_field_required'), $field['label']));
 				}
 			}
-			$provider = OidcProvider::normalize($input, $current_provider);
-
-			$upload_error = $args->oidc_icon_upload['error'] ?? UPLOAD_ERR_NO_FILE;
-			if (!in_array($upload_error, [UPLOAD_ERR_OK, UPLOAD_ERR_NO_FILE], true))
+			if ($service === 'apple')
 			{
-				throw new Exception(in_array($upload_error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? 'sociallogin.msg_oidc_invalid_icon_file' : 'file.msg_file_upload_error');
+				$values['apple_file_path'] = self::_storeAppleSecurityFile($args->apple_file ?? null) ?? ($old_apple_file ?: throw new Exception('sociallogin.msg_apple_file_required'));
 			}
-
-			if (is_uploaded_file($args->oidc_icon_upload['tmp_name'] ?? ''))
+			foreach ($values as $name => $value)
 			{
-				$provider->icon_file = OidcProvider::storeIcon($args->oidc_icon_upload);
-			}
-			elseif (($args->oidc_delete_icon ?? '') === 'Y')
-			{
-				$provider->icon_file = '';
-			}
-
-			// 모든 항목을 비우면 제공자를 제거. 처음부터 사용하지 않는 사이트에 빈 제공자가 등록되는 것도 방지
-			if ($provider->name . $provider->issuer . $provider->discovery_url . $provider->client_id . $provider->icon_file . $provider->icon_url === '')
-			{
-				OidcProvider::removeProvider($config, 'oidc');
-			}
-			else
-			{
-				OidcProvider::setProvider($config, 'oidc', $provider);
+				$config->{$name} = $value;
 			}
 		}
 
-		foreach ($config_names as $val)
+		if ($is_new)
 		{
-			$config->{$val} = $args->{$val};
+			Service::setEnabled($config, $service, ($args->enabled ?? '') === 'Y');
 		}
 
-		$securityFile = self::_getAppleSecurityFile();
+		$output = getController('module')->insertModuleConfig('sociallogin', $config);
+		$is_saved = $output->toBool();
 
-		if(is_uploaded_file($args->apple_file['tmp_name']))
+		// 저장했으면 더 이상 사용하지 않는 이전 파일을, 저장하지 못했으면 새로 업로드한 파일을 삭제
+		if ($is_oidc && $provider->icon_file !== ($old_provider->icon_file ?? ''))
 		{
-			$random = \Rhymix\Framework\Security::getRandom();
-
-			$file_dir = RX_BASEDIR . 'files/social/apple/';
-			if(!FileHandler::isDir($file_dir))
-			{
-				FileHandler::makeDir($file_dir);
-			}
-			$fileName = $file_dir . $random . '.p8';
-
-			$uploadBool = move_uploaded_file($args->apple_file['tmp_name'], $fileName);
-			if($uploadBool)
-			{
-				// 이미 잇던 파일을 변경하는 경우 기존 파일을 삭제하고 새롭게 저장.
-				if($securityFile)
-				{
-					FileHandler::removeFile($config->apple_file_path);
-				}
-
-				$config->apple_file_path = $fileName;
-			}
+			OidcProvider::deleteIcon($is_saved ? $old_provider->icon_file ?? '' : $provider->icon_file);
+		}
+		if ($service === 'apple' && $old_apple_file !== $config->apple_file_path)
+		{
+			FileHandler::removeFile($is_saved ? strval($old_apple_file) : $config->apple_file_path);
+		}
+		if (!$is_saved)
+		{
+			return $output;
 		}
 
-		if($args->delete_apple_file == 'Y')
+		// AJAX로 저장해도 이동한 목록 화면에 결과를 표시
+		Context::setValidatorMessage('', lang($is_new ? 'sociallogin.msg_service_added' : 'success_updated'), 'info');
+		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', 'dispSocialloginAdminSettingApi'));
+	}
+
+	/**
+	 * 서비스 사용 여부 변경
+	 */
+	function procSocialloginAdminToggleService()
+	{
+		$service = strval(Context::get('service'));
+		$enabled = Context::get('enabled') === 'Y';
+		if (!self::isSupportedService($service) || !Service::isRegistered($service))
 		{
-			if($securityFile)
+			throw new \Rhymix\Framework\Exceptions\TargetNotFound;
+		}
+		if ($enabled && !self::getDriver($service)->isConfigured())
+		{
+			throw new Exception('sociallogin.msg_service_not_configured');
+		}
+
+		$config = self::getConfig();
+		Service::setEnabled($config, $service, $enabled);
+		return getController('module')->insertModuleConfig('sociallogin', $config);
+	}
+
+	/**
+	 * 서비스 삭제. 회원의 SNS 연결 정보는 삭제하지 않음
+	 */
+	function procSocialloginAdminDeleteService()
+	{
+		$service = strval(Context::get('service'));
+		if (!self::isSupportedService($service) || !Service::isRegistered($service))
+		{
+			throw new \Rhymix\Framework\Exceptions\TargetNotFound;
+		}
+
+		$config = self::getConfig();
+		$provider = OidcProvider::getProvider($service);
+		$apple_file = $service === 'apple' ? self::_getAppleSecurityFile() : false;
+
+		Service::setEnabled($config, $service, false);
+		if ($provider)
+		{
+			OidcProvider::removeProvider($config, $service);
+		}
+		else
+		{
+			foreach (Service::FIELDS[$service] as $name => $field)
 			{
-				$deleteBool = FileHandler::removeFile($config->apple_file_path);
-				if($deleteBool)
-				{
-					$config->apple_file_path = null;
-				}
+				$config->{$service . '_' . $name} = '';
+			}
+			if ($service === 'apple')
+			{
+				$config->apple_file_path = null;
 			}
 		}
 
 		$output = getController('module')->insertModuleConfig('sociallogin', $config);
 		if (!$output->toBool())
 		{
-			// 새로 업로드한 아이콘이 남지 않도록 삭제
-			if ($provider && $provider->icon_file !== ($current_provider->icon_file ?? ''))
-			{
-				OidcProvider::deleteIcon($provider->icon_file);
-			}
 			return $output;
 		}
 
-		// 새 설정을 저장한 후에 더 이상 사용하지 않는 아이콘을 삭제
-		if ($provider && $current_provider && $provider->icon_file !== $current_provider->icon_file)
+		if ($provider)
 		{
-			OidcProvider::deleteIcon($current_provider->icon_file);
+			OidcProvider::deleteIcon($provider->icon_file);
+		}
+		if ($apple_file)
+		{
+			FileHandler::removeFile($apple_file);
 		}
 
-		$this->setMessage('success_updated');
-
+		$this->setMessage('success_deleted');
 		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', 'dispSocialloginAdminSettingApi'));
 	}
 
 	/**
-	 * API 설정 화면에서 입력한 발급자의 제공자 정보를 조회
+	 * 입력한 OpenID Connect 제공자 설정을 검증하고, 업로드한 아이콘이 있으면 저장
+	 */
+	protected static function _getProviderFromRequest(object $args, ?object $current): object
+	{
+		$input = get_object_vars($args);
+		// 체크하지 않은 값은 전송되지 않으므로 기본값(Y)이 적용되지 않도록 지정하고, 공개 클라이언트는 저장된 시크릿을 제거
+		$input['use_pkce'] ??= 'N';
+		$input['clear_client_secret'] = ($input['token_endpoint_auth_method'] ?? '') === 'none' ? 'Y' : 'N';
+		// 아이콘은 업로드와 URL 중 선택한 방식만 저장하고, 선택하지 않은 방식의 입력값은 검증하지 않음
+		$icon_type = $input['icon_type'] ?? '';
+		if (!in_array($icon_type, ['upload', 'url'], true))
+		{
+			throw new \Rhymix\Framework\Exceptions\InvalidRequest;
+		}
+		$icon_url = trim(strval($input['icon_url'] ?? ''));
+		$input['icon_url'] = $icon_type === 'url' ? $icon_url : '';
+		$provider = OidcProvider::normalize($input, $current);
+		if ($provider->issuer . $provider->discovery_url === '')
+		{
+			throw new Exception(sprintf(lang('sociallogin.msg_service_field_required'), lang('sociallogin.oidc_issuer')));
+		}
+		if ($provider->client_id === '')
+		{
+			throw new Exception(sprintf(lang('sociallogin.msg_service_field_required'), 'Client ID'));
+		}
+		if ($provider->client_secret === '' && $provider->token_endpoint_auth_method !== 'none')
+		{
+			throw new Exception(sprintf(lang('sociallogin.msg_service_field_required'), 'Client Secret'));
+		}
+
+		$upload_error = $args->icon_upload['error'] ?? UPLOAD_ERR_NO_FILE;
+		if ($icon_type === 'url')
+		{
+			// 주소를 입력하지 않아 업로드한 아이콘이 사라지는 것을 방지
+			if ($icon_url === '' && ($provider->icon_file !== '' || $upload_error !== UPLOAD_ERR_NO_FILE))
+			{
+				throw new Exception(sprintf(lang('sociallogin.msg_service_field_required'), lang('sociallogin.oidc_icon_url')));
+			}
+			$provider->icon_file = '';
+			return $provider;
+		}
+
+		if (!in_array($upload_error, [UPLOAD_ERR_OK, UPLOAD_ERR_NO_FILE], true))
+		{
+			throw new Exception(in_array($upload_error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? 'sociallogin.msg_oidc_invalid_icon_file' : 'file.msg_file_upload_error');
+		}
+
+		if (is_uploaded_file($args->icon_upload['tmp_name'] ?? ''))
+		{
+			$provider->icon_file = OidcProvider::storeIcon($args->icon_upload);
+		}
+		elseif (($args->delete_icon ?? '') === 'Y')
+		{
+			$provider->icon_file = '';
+		}
+		elseif ($provider->icon_file === '' && $icon_url !== '')
+		{
+			// 파일을 선택하지 않아 입력한 아이콘 URL이 사라지는 것을 방지
+			throw new Exception(sprintf(lang('sociallogin.msg_service_field_required'), lang('sociallogin.oidc_icon_upload')));
+		}
+		return $provider;
+	}
+
+	/**
+	 * 업로드한 애플 키 파일(.p8)을 검증하고 저장
+	 *
+	 * @return ?string 저장된 파일의 경로. 업로드하지 않았으면 null
+	 */
+	protected static function _storeAppleSecurityFile($file): ?string
+	{
+		$upload_error = $file['error'] ?? UPLOAD_ERR_NO_FILE;
+		if ($upload_error === UPLOAD_ERR_NO_FILE)
+		{
+			return null;
+		}
+		if ($upload_error !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name']) || !openssl_pkey_get_private(file_get_contents($file['tmp_name'])))
+		{
+			throw new Exception('sociallogin.msg_apple_invalid_file');
+		}
+
+		$file_dir = RX_BASEDIR . 'files/social/apple/';
+		if (!FileHandler::isDir($file_dir))
+		{
+			FileHandler::makeDir($file_dir);
+		}
+
+		$file_name = $file_dir . \Rhymix\Framework\Security::getRandom() . '.p8';
+		if (!move_uploaded_file($file['tmp_name'], $file_name))
+		{
+			throw new Exception('file.msg_file_upload_error');
+		}
+		return $file_name;
+	}
+
+	/**
+	 * 서비스 설정 화면에서 입력한 발급자의 제공자 정보를 조회
 	 */
 	function procSocialloginAdminOidcDiscover()
 	{
@@ -279,7 +445,6 @@ class Admin extends Base
 
 		$config_names = array(
 			'delete_auto_log_record',
-			'sns_services',
 			'sns_profile',
 			'sns_manage',
 			'layout_srl',
@@ -311,11 +476,6 @@ class Admin extends Base
 		foreach ($config_names as $val)
 		{
 			$config->{$val} = $args->{$val};
-		}
-
-		if(!$args->sns_services)
-		{
-			$config->sns_services = array();
 		}
 
 		getController('module')->insertModuleConfig('sociallogin', $config);
@@ -432,7 +592,7 @@ class Admin extends Base
 			return false;
 		}
 
-		if($config->apple_file_path && FileHandler::exists($config->apple_file_path))
+		if(!empty($config->apple_file_path) && FileHandler::exists($config->apple_file_path))
 		{
 			return $config->apple_file_path;
 		}

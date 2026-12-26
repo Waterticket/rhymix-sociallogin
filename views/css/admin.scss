@@ -1,0 +1,1099 @@
+// 소셜로그인 관리자 화면
+// 라이믹스 관리자 테마가 ".x input[type=text]"처럼 클래스와 요소를 조합한 선택자를 쓰므로, 모든 규칙을 ".x .sl-admin"이나 ".x .sla-tabs" 안에 두어 우선순위를 높임
+.x .sl-admin,
+.x .sla-tabs {
+	--sla-primary: #4361ee;
+	--sla-primary-dark: #3651c9;
+	--sla-primary-soft: #eef1ff;
+	--sla-danger: #c9303a;
+	--sla-danger-soft: #fdecec;
+	--sla-success: #237a36;
+	--sla-success-soft: #ebfbee;
+	--sla-warning: #8a5300;
+	--sla-warning-soft: #fff6e0;
+	--sla-text: #1a1d29;
+	--sla-muted: #5f6673;
+	--sla-border: #e2e5eb;
+	--sla-field-border: #c5cad3;
+	--sla-soft: #f6f7fb;
+}
+
+// 상단 탭. 다른 모듈의 탭과 본문 시작 위치가 같도록 높이 차이만큼 위로 올림
+.x .sla-tabs {
+	display: flex;
+	gap: 24px;
+	margin: -11px 0 20px;
+	overflow-x: auto;
+	border-bottom: 1px solid var(--sla-border);
+
+	a {
+		flex: none;
+		padding: 10px 0;
+		border-bottom: 2px solid transparent;
+		color: var(--sla-muted);
+		font-size: 14px;
+		font-weight: 500;
+		line-height: 22px;
+		text-decoration: none;
+
+		&:hover {
+			color: var(--sla-text);
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--sla-primary);
+			outline-offset: -2px;
+		}
+
+		&.is-active {
+			border-color: var(--sla-primary);
+			color: var(--sla-primary);
+			font-weight: 700;
+		}
+	}
+}
+
+.x .sl-admin {
+	margin: 0 0 60px;
+	color: var(--sla-text);
+	font-size: 14px;
+	line-height: 1.6;
+	word-break: keep-all;
+	overflow-wrap: anywhere;
+
+	*, *::before, *::after {
+		box-sizing: border-box;
+	}
+
+	h2, h3, p, ul, ol, form {
+		margin: 0;
+	}
+
+	ul, ol {
+		padding: 0;
+		list-style: none;
+	}
+
+	h2, h3 {
+		color: var(--sla-text);
+		font-weight: 700;
+		line-height: 1.4;
+	}
+
+	h2 { font-size: 18px; }
+	h3 { font-size: 15px; }
+
+	[hidden] {
+		display: none !important;
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--sla-primary);
+		outline-offset: 2px;
+	}
+
+	.sla-title {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		margin-bottom: 16px;
+
+		p {
+			color: var(--sla-muted);
+		}
+	}
+
+	.sla-form-title {
+		justify-content: flex-start;
+		gap: 12px;
+	}
+
+	// 카드
+	.sla-card {
+		margin-bottom: 16px;
+		padding: 24px;
+		border: 1px solid var(--sla-border);
+		border-radius: 12px;
+		background: #fff;
+
+		> h2 {
+			margin-bottom: 8px;
+		}
+
+		> p {
+			margin-bottom: 12px;
+		}
+	}
+
+	// 넓은 화면에서는 설정 카드와 서비스 목록을 두 줄로 배치
+	@media (min-width: 1280px) {
+		.sla-columns,
+		.sla-services {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			align-items: start;
+			gap: 16px;
+		}
+	}
+
+	// 버튼
+	.sla-btn {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: auto;
+		min-height: 38px;
+		margin: 0;
+		padding: 6px 16px;
+		border: 1px solid var(--sla-field-border);
+		border-radius: 8px;
+		background: #fff;
+		color: var(--sla-text);
+		font-size: 14px;
+		font-weight: 600;
+		line-height: 1.4;
+		text-decoration: none;
+		white-space: nowrap;
+		cursor: pointer;
+		transition: background-color 0.15s;
+
+		&:hover {
+			background: var(--sla-soft);
+		}
+
+		&:disabled {
+			opacity: 0.5;
+			cursor: not-allowed;
+		}
+
+		&.is-primary {
+			border-color: var(--sla-primary);
+			background: var(--sla-primary);
+			color: #fff;
+
+			&:hover:not(:disabled) {
+				background: var(--sla-primary-dark);
+			}
+		}
+
+		&.is-tonal {
+			border-color: transparent;
+			background: var(--sla-primary-soft);
+			color: var(--sla-primary-dark);
+		}
+
+		&.is-danger {
+			color: var(--sla-danger);
+
+			&:hover:not(:disabled) {
+				background: var(--sla-danger-soft);
+			}
+		}
+
+		&.is-text {
+			border-color: transparent;
+			background: none;
+			color: var(--sla-muted);
+
+			&:hover {
+				background: var(--sla-soft);
+			}
+		}
+
+		&.is-small {
+			min-height: 30px;
+			padding: 3px 10px;
+			font-size: 13px;
+		}
+	}
+
+	// 입력 항목
+	.sla-field {
+		margin-top: 20px;
+
+		> label:first-child,
+		> .sla-field-title {
+			display: block;
+			margin: 0 0 6px;
+			font-size: 14px;
+			font-weight: 600;
+
+			small {
+				margin-left: 4px;
+				color: var(--sla-muted);
+				font-size: 12px;
+				font-weight: 400;
+			}
+		}
+	}
+
+	// 입력 방식을 고르는 탭 (라디오 버튼)
+	.sla-segments {
+		display: flex;
+		gap: 4px;
+		width: fit-content;
+		max-width: 100%;
+		margin-bottom: 10px;
+		padding: 4px;
+		border: 1px solid var(--sla-border);
+		border-radius: 10px;
+		background: var(--sla-soft);
+
+		label {
+			position: relative;
+			margin: 0;
+		}
+
+		input {
+			position: absolute;
+			inset: 0;
+			z-index: 1;
+			width: 100%;
+			height: 100%;
+			margin: 0;
+			opacity: 0;
+			cursor: pointer;
+		}
+
+		span {
+			display: block;
+			padding: 6px 18px;
+			border-radius: 7px;
+			color: var(--sla-muted);
+			font-size: 14px;
+			font-weight: 600;
+			text-align: center;
+			transition: background-color 0.15s;
+		}
+
+		input:hover + span {
+			color: var(--sla-text);
+		}
+
+		input:checked + span {
+			background: #fff;
+			box-shadow: 0 1px 3px rgba(17, 20, 30, 0.16);
+			color: var(--sla-primary-dark);
+		}
+
+		input:focus-visible + span {
+			outline: 2px solid var(--sla-primary);
+			outline-offset: 2px;
+		}
+	}
+
+	.sla-field-pair {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 16px;
+	}
+
+	.sla-input {
+		display: block;
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 0;
+		height: 40px;
+		margin: 0;
+		padding: 0 12px;
+		border: 1px solid var(--sla-field-border);
+		border-radius: 8px;
+		background-color: #fff;
+		box-shadow: none;
+		color: var(--sla-text);
+		font-size: 14px;
+		line-height: 1.5;
+
+		&:focus {
+			border-color: var(--sla-primary);
+			outline: none;
+			box-shadow: 0 0 0 3px var(--sla-primary-soft);
+		}
+
+		&[readonly] {
+			background-color: var(--sla-soft);
+		}
+
+		&[type="file"] {
+			height: auto;
+			padding: 7px 12px;
+		}
+
+		&.is-invalid {
+			border-color: var(--sla-danger);
+		}
+
+		&.is-code {
+			font-family: Consolas, "SF Mono", Menlo, monospace;
+			font-size: 13px;
+		}
+	}
+
+	.sla-input-group {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+
+		.sla-input {
+			flex: 1;
+		}
+
+		input[type="color"] {
+			flex: none;
+			width: 44px;
+			height: 40px;
+			margin: 0;
+			padding: 4px;
+			border: 1px solid var(--sla-field-border);
+			border-radius: 8px;
+			background: #fff;
+			box-shadow: none;
+			cursor: pointer;
+		}
+	}
+
+	.sla-icon-preview {
+		flex: none;
+		width: 38px;
+		height: 38px;
+		object-fit: contain;
+	}
+
+	.sla-help {
+		margin-top: 6px;
+		color: var(--sla-muted);
+		font-size: 13px;
+	}
+
+	.sla-check {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin: 10px 0;
+		font-size: 14px;
+
+		input {
+			margin: 0;
+		}
+	}
+
+	.sla-details {
+		margin-top: 20px;
+		padding: 14px 16px;
+		border: 1px solid var(--sla-border);
+		border-radius: 8px;
+
+		summary {
+			font-weight: 600;
+			cursor: pointer;
+		}
+	}
+
+	// 설정 한 줄 (설명은 왼쪽, 입력은 오른쪽)
+	.sla-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 24px;
+		padding: 16px 0;
+
+		& + .sla-row {
+			border-top: 1px solid var(--sla-border);
+		}
+
+		&:last-child {
+			padding-bottom: 0;
+		}
+
+		> .sla-input {
+			flex: none;
+			width: 300px;
+		}
+	}
+
+	.sla-row-text {
+		flex: 1;
+		min-width: 0;
+
+		label {
+			display: inline;
+			margin: 0;
+			font-size: 14px;
+			font-weight: 600;
+		}
+
+		p {
+			max-width: 100ch;
+			margin-top: 2px;
+			color: var(--sla-muted);
+			font-size: 13px;
+		}
+	}
+
+	.sla-number {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 8px;
+
+		.sla-input {
+			width: 90px;
+		}
+	}
+
+	// 스위치
+	.sla-switch {
+		position: relative;
+		display: inline-block;
+		flex: none;
+		width: 44px;
+		height: 24px;
+
+		input {
+			position: absolute;
+			inset: 0;
+			z-index: 1;
+			width: 100%;
+			height: 100%;
+			margin: 0;
+			opacity: 0;
+			cursor: pointer;
+		}
+
+		i {
+			position: absolute;
+			inset: 0;
+			border-radius: 12px;
+			background: #8b93a1;
+			transition: background-color 0.15s;
+
+			&::before {
+				position: absolute;
+				top: 3px;
+				left: 3px;
+				width: 18px;
+				height: 18px;
+				border-radius: 50%;
+				background: #fff;
+				content: "";
+				transition: transform 0.15s;
+			}
+		}
+
+		input:checked + i {
+			background: var(--sla-primary);
+
+			&::before {
+				transform: translateX(20px);
+			}
+		}
+
+		input:focus-visible + i {
+			outline: 2px solid var(--sla-primary);
+			outline-offset: 2px;
+		}
+
+		input:disabled {
+			cursor: wait;
+
+			& + i {
+				opacity: 0.5;
+			}
+		}
+	}
+
+	// 안내
+	.sla-alert {
+		margin: 0 0 16px;
+		padding: 12px 16px;
+		border-radius: 8px;
+		background: var(--sla-success-soft);
+		color: var(--sla-success);
+		font-weight: 500;
+
+		&.is-error {
+			background: var(--sla-danger-soft);
+			color: var(--sla-danger);
+		}
+
+		&:focus {
+			outline: none;
+		}
+	}
+
+	.sla-field .sla-alert {
+		margin: 8px 0 0;
+		padding: 8px 12px;
+		font-size: 13px;
+	}
+
+	.sla-notice {
+		padding: 12px 16px;
+		border-radius: 8px;
+		background: var(--sla-warning-soft);
+		color: var(--sla-warning);
+		font-size: 13px;
+	}
+
+	.sla-badge {
+		display: inline-block;
+		padding: 1px 8px;
+		border-radius: 10px;
+		background: var(--sla-warning-soft);
+		color: var(--sla-warning);
+		font-size: 12px;
+		font-weight: 600;
+
+		&.is-neutral {
+			background: var(--sla-soft);
+			color: var(--sla-muted);
+		}
+	}
+
+	// 서비스 로고 (배경색과 비율은 각 업체의 규격)
+	.sl-icon {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 40px;
+		height: 40px;
+		overflow: hidden;
+		border-radius: 10px;
+		background: #fff;
+		box-shadow: inset 0 0 0 1px var(--sla-border);
+
+		img {
+			width: 20px;
+			height: 20px;
+			object-fit: contain;
+		}
+
+		svg {
+			width: 20px;
+			height: 20px;
+		}
+	}
+
+	.sl-icon-naver {
+		background: #03a94d;
+		box-shadow: none;
+		color: #fff;
+
+		svg {
+			width: 16px;
+			height: 16px;
+		}
+	}
+
+	.sl-icon-kakao {
+		background: #fee500;
+		box-shadow: none;
+		color: #000;
+	}
+
+	.sl-icon-twitter,
+	.sl-icon-apple {
+		background: #000;
+		box-shadow: none;
+		color: #fff;
+	}
+
+	.sl-icon-twitter svg {
+		width: 18px;
+		height: 18px;
+	}
+
+	.sl-icon-apple svg {
+		width: auto;
+		height: 40px;
+	}
+
+	[class*="sl-icon-oidc"] svg {
+		color: #f78c40;
+	}
+
+	// 추가한 서비스 목록
+	.sla-services {
+		display: grid;
+		gap: 16px;
+	}
+
+	.sla-service {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		margin: 0;
+		padding: 20px 24px;
+	}
+
+	.sla-service-text {
+		flex: 1;
+		min-width: 0;
+
+		strong {
+			font-size: 15px;
+			font-weight: 700;
+		}
+
+		p {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 2px 12px;
+			color: var(--sla-muted);
+			font-size: 13px;
+		}
+	}
+
+	.sla-service-toggle {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 10px;
+		margin: 0;
+		color: var(--sla-muted);
+		font-size: 13px;
+	}
+
+	.sla-service-actions {
+		display: flex;
+		flex: none;
+		gap: 8px;
+	}
+
+	.sla-empty {
+		padding: 64px 24px;
+		text-align: center;
+
+		p {
+			margin: 4px 0 20px;
+			color: var(--sla-muted);
+		}
+	}
+
+	// 서비스 선택 창
+	.sla-dialog {
+		width: min(560px, calc(100vw - 32px));
+		max-height: calc(100vh - 32px);
+		margin: auto;
+		padding: 24px;
+		border: 0;
+		border-radius: 16px;
+		background: #fff;
+		color: var(--sla-text);
+
+		&::backdrop {
+			background: rgba(17, 20, 30, 0.5);
+		}
+	}
+
+	.sla-dialog-head {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 16px;
+		margin-bottom: 16px;
+
+		p {
+			color: var(--sla-muted);
+			font-size: 13px;
+		}
+	}
+
+	.sla-choices {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 10px;
+	}
+
+	.sla-choice {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		align-items: center;
+		column-gap: 12px;
+		height: 100%;
+		min-height: 74px;
+		padding: 12px 14px;
+		border: 1px solid var(--sla-border);
+		border-radius: 12px;
+		color: var(--sla-text);
+		text-decoration: none;
+
+		.sl-icon {
+			grid-row: 1 / span 2;
+		}
+
+		strong {
+			font-weight: 600;
+		}
+
+		strong:last-child {
+			grid-row: 1 / span 2;
+		}
+
+		small {
+			color: var(--sla-muted);
+			font-size: 12px;
+			line-height: 1.4;
+		}
+
+		&.is-added {
+			background: var(--sla-soft);
+
+			.sl-icon,
+			strong {
+				opacity: 0.55;
+			}
+		}
+	}
+
+	a.sla-choice:hover {
+		border-color: var(--sla-primary);
+		background: var(--sla-primary-soft);
+	}
+
+	// 단계별 입력
+	.sla-steps {
+		display: flex;
+		gap: 8px;
+		margin-bottom: 28px;
+
+		li {
+			flex: 1;
+			min-width: 0;
+		}
+
+		button {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			width: 100%;
+			height: 100%;
+			padding: 10px 0 0;
+			border: 0;
+			border-top: 3px solid var(--sla-border);
+			background: none;
+			color: var(--sla-muted);
+			font-size: 13px;
+			line-height: 1.4;
+			text-align: left;
+
+			&:disabled {
+				cursor: default;
+			}
+
+			&.is-done {
+				border-color: var(--sla-primary);
+			}
+
+			&[aria-current] {
+				border-color: var(--sla-primary);
+				color: var(--sla-text);
+				font-weight: 700;
+
+				.sla-step-no {
+					background: var(--sla-primary);
+					color: #fff;
+				}
+			}
+		}
+	}
+
+	.sla-step-no {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 22px;
+		height: 22px;
+		border-radius: 50%;
+		background: var(--sla-soft);
+		font-size: 12px;
+		font-weight: 700;
+	}
+
+	.sla-step-title {
+		font-size: 17px;
+
+		&:focus {
+			outline: none;
+		}
+	}
+
+	.sla-step-desc {
+		color: var(--sla-muted);
+	}
+
+	[data-step] {
+		> .sla-notice {
+			margin-top: 16px;
+		}
+
+		> h3:not(.sla-step-title) {
+			margin-top: 24px;
+
+			& + .sla-field {
+				margin-top: 12px;
+			}
+		}
+
+		> .sla-row {
+			margin-top: 8px;
+		}
+	}
+
+	.sla-links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-top: 16px;
+	}
+
+	.sla-wizard > .sla-alert {
+		margin: 20px 0 0;
+	}
+
+	.sla-actions {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		margin-top: 28px;
+
+		span {
+			display: flex;
+			gap: 8px;
+			margin-left: auto;
+		}
+
+		&.is-sticky {
+			position: sticky;
+			bottom: 0;
+			z-index: 2;
+			margin: 0 0 16px;
+			padding: 12px 0;
+			border-top: 1px solid var(--sla-border);
+			background: #fff;
+		}
+	}
+
+	// 목록
+	.sla-toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 16px;
+	}
+
+	.sla-search {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+
+		.sla-input {
+			width: auto;
+		}
+
+		input[type="search"] {
+			width: 220px;
+		}
+	}
+
+	.sla-table {
+		padding: 0;
+		overflow-x: auto;
+
+		table {
+			width: 100%;
+			border-collapse: collapse;
+		}
+
+		caption {
+			padding: 14px 16px;
+			color: var(--sla-muted);
+			font-size: 13px;
+			text-align: left;
+		}
+
+		th, td {
+			padding: 11px 16px;
+			border-top: 1px solid var(--sla-border);
+			font-size: 13px;
+			text-align: left;
+			white-space: nowrap;
+		}
+
+		th {
+			background: var(--sla-soft);
+			color: var(--sla-muted);
+			font-weight: 600;
+		}
+
+		.is-wide {
+			width: 100%;
+			min-width: 200px;
+			white-space: normal;
+		}
+
+		.is-empty {
+			padding: 48px 16px;
+			color: var(--sla-muted);
+			text-align: center;
+		}
+	}
+
+	.sla-pagination {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+
+		a {
+			min-width: 34px;
+			padding: 6px 10px;
+			border-radius: 8px;
+			color: var(--sla-text);
+			text-align: center;
+			text-decoration: none;
+
+			&:hover {
+				background: var(--sla-soft);
+			}
+
+			&.is-active {
+				background: var(--sla-primary);
+				color: #fff;
+				font-weight: 700;
+			}
+		}
+
+		form {
+			display: flex;
+			gap: 6px;
+			margin-left: 8px;
+		}
+
+		.sla-input {
+			width: 76px;
+		}
+	}
+
+	// 넓은 화면에서는 단계를 왼쪽에 세로로, 입력 항목을 오른쪽에 배치
+	@media (min-width: 1024px) {
+		.sla-wizard {
+			display: grid;
+			grid-template-columns: 220px minmax(0, 1fr);
+			column-gap: 40px;
+
+			> * {
+				grid-column: 2;
+			}
+
+			> .sla-steps {
+				flex-direction: column;
+				grid-row: 1 / span 20;
+				grid-column: 1;
+				gap: 4px;
+				margin: 0;
+				padding-right: 24px;
+				border-right: 1px solid var(--sla-border);
+
+				li {
+					flex: none;
+				}
+
+				button {
+					padding: 10px 12px;
+					border: 0;
+					border-radius: 8px;
+					font-size: 14px;
+
+					&:hover:not(:disabled) {
+						background: var(--sla-soft);
+					}
+
+					&[aria-current] {
+						background: var(--sla-primary-soft);
+					}
+
+					&.is-done .sla-step-no {
+						background: var(--sla-primary-soft);
+						color: var(--sla-primary-dark);
+					}
+				}
+			}
+		}
+	}
+
+	@media (max-width: 640px) {
+		.sla-card {
+			padding: 18px 16px;
+		}
+
+		.sla-table {
+			padding: 0;
+		}
+
+		.sla-title {
+			align-items: flex-start;
+		}
+
+		.sla-form-title {
+			align-items: center;
+		}
+
+		.sla-service {
+			flex-wrap: wrap;
+			gap: 12px;
+		}
+
+		.sla-service-text {
+			flex-basis: calc(100% - 52px);
+		}
+
+		.sla-service-actions {
+			margin-left: auto;
+		}
+
+		.sla-choices,
+		.sla-field-pair {
+			grid-template-columns: 1fr;
+		}
+
+		.sla-field-pair {
+			gap: 0;
+		}
+
+		// 좁은 화면에서는 현재 단계의 이름만 표시
+		.sla-steps button:not([aria-current]) span:last-child {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+
+		.sla-steps li:has([aria-current]) {
+			flex: 3;
+		}
+
+		.sla-row {
+			gap: 16px;
+
+			> .sla-input {
+				width: 160px;
+			}
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		* {
+			transition: none !important;
+		}
+	}
+}

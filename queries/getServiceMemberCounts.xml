@@ -1,0 +1,12 @@
+<query id="getServiceMemberCounts" action="select">
+	<tables>
+		<table name="sociallogin" />
+	</tables>
+	<columns>
+		<column name="service" />
+		<column name="count(*)" alias="member_count" />
+	</columns>
+	<groups>
+		<group column="service" />
+	</groups>
+</query>
