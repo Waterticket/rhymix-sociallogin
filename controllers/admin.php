@@ -7,6 +7,7 @@ use FileHandler;
 use Rhymix\Framework\DB;
 use Rhymix\Framework\Exception;
 use Rhymix\Modules\Sociallogin\Base;
+use Rhymix\Modules\Sociallogin\Models\Config as ConfigModel;
 use Rhymix\Modules\Sociallogin\Models\LogCleaner;
 use Rhymix\Modules\Sociallogin\Models\OidcProvider;
 use Rhymix\Modules\Sociallogin\Models\Service;
@@ -132,6 +133,7 @@ class Admin extends Base
 		Context::set('mskin_list', getModel('module')->getSkins($this->module_path, 'm.skins'));
 		Context::set('unneeded_data_count', self::_countUnneededData());
 		Context::set('use_email_confirm', \MemberModel::getMemberConfig()->enable_confirm === 'Y');
+		Context::set('use_phone_verification', ConfigModel::isPhoneVerificationAvailable());
 		Context::set('is_google_enabled', in_array('google', self::getConfig()->sns_services, true));
 
 		$this->setTemplateFile('setting');
@@ -728,6 +730,9 @@ class Admin extends Base
 
 		// 회원 모듈의 메일 인증이 꺼져 있으면 켤 수 없음
 		$args->verify_unverified_email = ($args->verify_unverified_email ?? '') === 'Y' && \MemberModel::getMemberConfig()->enable_confirm === 'Y' ? 'Y' : 'N';
+
+		// 회원 모듈의 전화번호 문자 인증이 꺼져 있으면 켤 수 없음
+		$args->use_for_phone_auth = ($args->use_for_phone_auth ?? '') === 'Y' && ConfigModel::isPhoneVerificationAvailable() ? 'Y' : 'N';
 
 		$config = self::getConfig();
 

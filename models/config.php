@@ -38,6 +38,31 @@ class Config extends Base
 	}
 
 	/**
+	 * 회원 모듈에서 전화번호 항목과 문자 인증을 모두 사용하는지 검사. 전화번호 항목이 꺼져 있으면 가입 화면에 입력란이 없어 인증할 수 없음
+	 */
+	public static function isPhoneVerificationAvailable(): bool
+	{
+		$member_config = \MemberModel::getMemberConfig();
+		foreach ($member_config->signupForm ?: [] as $item)
+		{
+			if ($item->name === 'phone_number' && $item->isUse)
+			{
+				return $member_config->phone_number_verify_by_sms === 'Y';
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * SNS로 가입할 때 전화번호를 반드시 인증해야 하는지 검사
+	 */
+	public static function isPhoneVerificationRequired(): bool
+	{
+		return (self::getConfig()->use_for_phone_auth ?? '') === 'Y' && self::isPhoneVerificationAvailable();
+	}
+
+	/**
 	 * Google One Tap을 표시할 수 있는지 검사. Google 서비스를 끄거나 삭제해도 One Tap 설정은 유지되므로 함께 확인
 	 */
 	public static function isGoogleOneTapAvailable(): bool

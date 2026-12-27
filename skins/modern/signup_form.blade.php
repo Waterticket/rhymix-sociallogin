@@ -20,7 +20,7 @@
 				<input type="{{ $identifierForm->name === 'email_address' ? 'email' : 'text' }}" name="{{ $identifierForm->name }}" id="{{ $identifierForm->name }}" value="{{ $verified_email ?: $sns_email }}" @readonly($verified_email) required />
 				@if ($email_confirmation_required === 'Y' && !$verified_email)
 					<div class="help-block" data-email-code>
-						<button type="button" class="sl-btn sl-btn-small" data-email-code-send>{{ $lang->cmd_send_email_code }}</button>
+						<button type="button" class="sl-btn sl-btn-small" data-email-code-send data-resend="{{ $lang->cmd_resend_email_code }}">{{ $lang->cmd_send_email_code }}</button>
 						<div data-email-code-form hidden>
 							<input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="{{ $lang->email_code }}" placeholder="{{ $lang->email_code }}" />
 							<button type="button" class="sl-btn sl-btn-small help-block" data-email-code-confirm>{{ $lang->cmd_confirm_email_code }}</button>

@@ -437,7 +437,7 @@ class Connect extends Base
 				}
 			}
 
-			if(!$boolRequired && ($member_config->phone_number_verify_by_sms == 'Y' && $config->use_for_phone_auth == 'Y'))
+			if (ConfigModel::isPhoneVerificationRequired())
 			{
 				$boolRequired = true;
 			}

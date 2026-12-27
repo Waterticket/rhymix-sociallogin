@@ -26,8 +26,8 @@
 
 				<section class="sla-card">
 					<h3>{{ $lang->setting_signup }}</h3>
-					@include('_switch_field', ['name' => 'verify_unverified_email', 'title' => $lang->verify_unverified_email, 'description' => $lang->about_verify_unverified_email . ($use_email_confirm ? '' : '<br /><strong>' . $lang->msg_email_confirm_disabled . '</strong>'), 'value' => $use_email_confirm ? $config->verify_unverified_email : 'N', 'disabled' => !$use_email_confirm])
-					@include('_switch_field', ['name' => 'use_for_phone_auth', 'title' => $lang->use_for_phone_auth, 'description' => $lang->about_use_for_phone_auth, 'value' => $config->use_for_phone_auth ?? ''])
+					@include('_switch_field', ['name' => 'verify_unverified_email', 'title' => $lang->verify_unverified_email, 'description' => $lang->about_verify_unverified_email . ($use_email_confirm ? '' : '<br /><strong>' . sprintf($lang->msg_email_confirm_disabled, getUrl('', 'module', 'admin', 'act', 'dispMemberAdminConfig')) . '</strong>'), 'value' => $use_email_confirm ? $config->verify_unverified_email : 'N', 'disabled' => !$use_email_confirm])
+					@include('_switch_field', ['name' => 'use_for_phone_auth', 'title' => $lang->use_for_phone_auth, 'description' => $lang->about_use_for_phone_auth . ($use_phone_verification ? '' : '<br /><strong>' . sprintf($lang->msg_phone_verification_disabled, getUrl('', 'module', 'admin', 'act', 'dispMemberAdminSignUpConfig')) . '</strong>'), 'value' => $use_phone_verification ? ($config->use_for_phone_auth ?? '') : 'N', 'disabled' => !$use_phone_verification])
 					<div class="sla-field">
 						<label for="privacy_policy_url">{{ $lang->privacy_policy_url }}</label>
 						<input type="text" name="privacy_policy_url" id="privacy_policy_url" class="sla-input" value="{{ $config->privacy_policy_url|escape }}" placeholder="https://" aria-describedby="privacy_policy_url_help" />

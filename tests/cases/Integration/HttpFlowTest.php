@@ -254,4 +254,29 @@ class HttpFlowTest extends TestCase
 		$response = $this->_get('dispSocialloginAdminServiceForm', $cookies, ['module' => 'admin', 'service' => 'oidc']);
 		$this->ok($response->status === 200 && !str_contains($response->body, 'secret-1'), 'OpenID Connect 시크릿을 화면에 표시하지 않는다');
 	}
+
+	/** 인증 수단에 따라 가입 화면의 입력란과 관리자 화면의 스위치가 달라지는가 */
+	public function testVerificationScreens(): void
+	{
+		foreach ([['modern', 'Y', 'Y'], ['modern', 'N', 'Y'], ['default', 'Y', 'Y'], ['default', 'N', 'Y'], ['modern', 'N', 'N']] as [$skin, $email, $phone])
+		{
+			$label = "{$skin}, 이메일 {$email}, 문자 {$phone}";
+			Fixture::memberConfig(['enable_confirm' => $email, 'phone_number_verify_by_sms' => $phone, 'phone_number_default_country' => 'KOR'], ['phone_number']);
+			Fixture::config(['skin' => $skin, 'use_for_phone_auth' => 'Y', 'verify_unverified_email' => $email, 'oidc_providers' => ['oidc' => Idp::provider(['issuer' => self::$_idp, 'require_verified_email' => 'N'])]]);
+			file_put_contents(self::$_dir . '/user.json', json_encode(['sub' => 'user-1', 'name' => 'user-1', 'email' => 'user-1@test.invalid', 'email_verified' => false]));
+			$cookies = [];
+			$this->_login($cookies);
+			$body = $this->_get('dispSocialloginMemberSignup', $cookies)->body;
+			$this->same([$email === 'Y', $phone === 'Y'], [str_contains($body, 'data-email-code-send'), str_contains($body, 'data-phone-code-send')], $label);
+
+			$cookies = $this->_adminCookies();
+			$body = $this->_get('dispSocialloginAdminSetting', $cookies, ['module' => 'admin'])->body;
+			foreach ([['verify_unverified_email', 'dispMemberAdminConfig', $email], ['use_for_phone_auth', 'dispMemberAdminSignUpConfig', $phone]] as [$name, $act, $enabled])
+			{
+				$this->same($enabled !== 'Y', preg_match('~<input[^>]*name="' . $name . '"[^>]*\sdisabled~', $body) === 1, "{$label}: {$name} 스위치");
+				$this->same($enabled !== 'Y', preg_match('~<strong>[^\n]*<a href="[^"]*' . $act . '" target="_blank"~', $body) === 1, "{$label}: {$name} 회원 설정 링크");
+			}
+			Fixture::cleanUp();
+		}
+	}
 }

@@ -538,6 +538,10 @@ class User extends Base
 				$input->value = $_SESSION['tmp_sociallogin_input_add_info']['nick_name'];
 				$formTag->inputTag = $input->getFormHTML();
 			}
+			elseif ($formTag->name === 'phone_number' && $oMemberView->member_config->phone_number_verify_by_sms === 'Y')
+			{
+				$this->_setPhoneFormTag($formTag);
+			}
 		}
 
 		$identifierForm = new \stdClass;
@@ -555,7 +559,7 @@ class User extends Base
 		Context::set('sns_email', strval($sociallogin_access_data->email));
 		if ($identifierForm->show && $oMemberView->member_config->enable_confirm === 'Y')
 		{
-			Context::loadFile([$this->module_path . 'views/js/email_code.js', 'body']);
+			Context::loadFile([$this->module_path . 'views/js/verification_code.js', 'body']);
 		}
 
 		// 회원 모듈의 가입 캡차는 이 액션에 적용되지 않으므로 직접 표시
@@ -566,6 +570,34 @@ class User extends Base
 
 		// Set a template file
 		$this->setTemplateFile('signup_form');
+	}
+
+	/**
+	 * 전화번호 입력란에 인증코드 받기 버튼을 처음부터 표시하고, 이미 인증했으면 인증한 번호를 표시.
+	 * 발송과 확인은 회원 모듈의 액션을 그대로 사용
+	 */
+	protected function _setPhoneFormTag(object $formTag): void
+	{
+		if (ConfigModel::isPhoneVerificationRequired() && !str_contains($formTag->title, '<em'))
+		{
+			$formTag->title = '<em style="color:red">*</em> ' . $formTag->title;
+		}
+
+		$auth = $_SESSION['verify_by_sms'] ?? null;
+		if (!empty($auth['status']))
+		{
+			$formTag->inputTag = sprintf('<input type="hidden" name="phone_country" value="%s" /><input type="tel" name="phone_number" id="phone_number" value="%s" readonly="readonly" /><p class="help-block" role="status">%s</p>',
+				escape($auth['country']), escape($auth['number']), lang('sociallogin.msg_phone_verified'));
+			return;
+		}
+
+		// 회원 모듈의 인증 버튼은 한 번 누르면 다시 사용할 수 없으므로 이메일 인증과 같은 구성으로 교체
+		$formTag->inputTag = preg_replace('~\s*<button type="button" class="btn verifySMS".*$~s', '', $formTag->inputTag) . sprintf(
+			'<div class="help-block" data-phone-code><button type="button" class="btn" data-phone-code-send data-resend="%1$s">%2$s</button>' .
+			'<div class="verifySMS_input_area" data-phone-code-form hidden><input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="%3$s" placeholder="%3$s" /> ' .
+			'<button type="button" class="btn" data-phone-code-confirm>%4$s</button></div></div><p class="help-block" data-phone-code-message role="status"></p>',
+			lang('sociallogin.cmd_resend_email_code'), lang('sociallogin.cmd_send_email_code'), lang('sociallogin.email_code'), lang('sociallogin.cmd_confirm_email_code'));
+		Context::loadFile([$this->module_path . 'views/js/verification_code.js', 'body']);
 	}
 
 	/**
@@ -666,6 +698,17 @@ class User extends Base
 		if (!isset($social_values['email_address']) && MemberModel::getMemberConfig()->enable_confirm === 'Y' && ($email === '' || $email !== $this->_getVerifiedEmail()))
 		{
 			throw new Exception('msg_email_code_required');
+		}
+
+		// 전화번호가 선택 항목이면 회원 모듈은 잘못된 번호를 비우고 가입시키므로, 문자로 인증한 번호인지 직접 확인
+		if (ConfigModel::isPhoneVerificationRequired())
+		{
+			$phone_auth = $_SESSION['verify_by_sms'] ?? null;
+			if (empty($phone_auth['status']) || strval(Context::get('phone_number')) !== strval($phone_auth['number']))
+			{
+				throw new Exception('msg_use_for_phone_auth');
+			}
+			Context::set('phone_country', $phone_auth['country'], true);
 		}
 
 		if (\SpamfilterModel::isCaptchaEnabled('signup'))

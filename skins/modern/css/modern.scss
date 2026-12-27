@@ -331,6 +331,11 @@ body.color_scheme_dark .sl-modern {
 		font-size: 13px;
 	}
 
+	// 안쪽 버튼에 이미 위쪽 여백이 있음
+	[data-phone-code] {
+		margin-top: 0;
+	}
+
 	.checkValue {
 		color: var(--sl-danger) !important;
 	}

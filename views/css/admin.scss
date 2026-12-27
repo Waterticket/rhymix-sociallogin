@@ -517,7 +517,7 @@
 		}
 
 		input:disabled {
-			cursor: wait;
+			cursor: not-allowed;
 
 			& + i {
 				opacity: 0.5;

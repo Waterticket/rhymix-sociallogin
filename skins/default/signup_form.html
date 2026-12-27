@@ -16,7 +16,7 @@
 		<div class="controls">
 			<input type="text"|cond="$identifierForm->name!='email_address'" type="email"|cond="$identifierForm->name=='email_address'" name="{$identifierForm->name}" id="{$identifierForm->name}" value="{$verified_email ?: $sns_email|escape}" readonly="readonly"|cond="$verified_email" required />
 			<div class="help-block" data-email-code cond="$email_confirmation_required == 'Y' && !$verified_email">
-				<button type="button" class="btn" data-email-code-send>{$lang->cmd_send_email_code}</button>
+				<button type="button" class="btn" data-email-code-send data-resend="{$lang->cmd_resend_email_code}">{$lang->cmd_send_email_code}</button>
 				<div data-email-code-form hidden>
 					<input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="{$lang->email_code}" placeholder="{$lang->email_code}" />
 					<button type="button" class="btn" data-email-code-confirm>{$lang->cmd_confirm_email_code}</button>
