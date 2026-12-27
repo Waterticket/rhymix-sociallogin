@@ -30,10 +30,11 @@ class Install extends Base
 
 	public function moduleInstall()
 	{
-		// 최초 설치 시에만 modern 스킨을 기본으로 지정하고, 기존 설정이 있으면 건드리지 않음
+		// 최초 설치 시에만 소셜 로그인 사용과 modern 스킨을 기본으로 지정하고, 기존 설정이 있으면 건드리지 않음
 		if (!ModuleModel::getModuleConfig('sociallogin'))
 		{
 			$output = ModuleController::getInstance()->insertModuleConfig('sociallogin', (object)[
+				'sns_login' => 'Y',
 				'skin' => 'modern',
 				'mskin' => 'modern',
 			]);

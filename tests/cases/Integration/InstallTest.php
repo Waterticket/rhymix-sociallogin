@@ -61,16 +61,16 @@ class InstallTest extends TestCase
 
 	public function testReinstallKeepsConfig(): void
 	{
-		Fixture::config(['skin' => 'default']);
+		Fixture::config(['sns_login' => 'N', 'skin' => 'default']);
 		Install::getInstance()->moduleInstall();
-		$this->same(['default', 'google-id'], [Fixture::savedConfig()->skin, Fixture::savedConfig()->google_client_id]);
+		$this->same(['N', 'default', 'google-id'], [Fixture::savedConfig()->sns_login, Fixture::savedConfig()->skin, Fixture::savedConfig()->google_client_id]);
 
 		\ModuleController::getInstance()->insertModuleConfig('sociallogin', null);
 		DB::getInstance()->query("DELETE FROM module_config WHERE module = 'sociallogin'");
 		\Rhymix\Framework\Cache::clearAll();
 		Fixture::newRequest();
 		Install::getInstance()->moduleInstall();
-		$this->same('modern', Fixture::savedConfig()->skin, '처음 설치하면 modern 스킨을 사용한다');
+		$this->same(['Y', 'modern'], [Fixture::savedConfig()->sns_login, Fixture::savedConfig()->skin], '처음 설치하면 소셜 로그인을 켜고 modern 스킨을 사용한다');
 	}
 
 	public function testUninstallRemovesTriggers(): void
