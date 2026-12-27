@@ -283,7 +283,7 @@ class Connect extends Base
 					$target = $_SESSION['sociallogin_target'] ?? '';
 					if($target === 'dispMemberModifyPassword')
 					{
-						$redirect_url = getNotEncodedUrl('', 'mid', 'member', 'act', 'dispSocialloginMemberModifyPassword');
+						$redirect_url = getNotEncodedUrl('', 'mid', self::getMemberMid(), 'act', 'dispSocialloginMemberModifyPassword');
 					}
 					elseif($target === 'dispMemberLeave')
 					{
@@ -296,11 +296,11 @@ class Connect extends Base
 						{
 							$error = lang('sociallogin.msg_invalid_sns_account');
 						}
-						$redirect_url = getNotEncodedUrl('', 'mid', 'member', 'act', 'dispSocialloginMemberLeave');
+						$redirect_url = getNotEncodedUrl('', 'mid', self::getMemberMid(), 'act', 'dispSocialloginMemberLeave');
 					}
 					else
 					{
-						$redirect_url = getNotEncodedUrl('', 'mid', 'member', 'act', $target);
+						$redirect_url = getNotEncodedUrl('', 'mid', self::getMemberMid(), 'act', $target);
 					}
 
 					break;
@@ -661,7 +661,7 @@ class Connect extends Base
 
 				//TODO (BjRambo) :check again, why save to sessionData?
 				$_SESSION['sociallogin_access_data'] = $args;
-				return $this->setRedirectUrl(getNotEncodedUrl('', 'module', 'member', 'act', $agreements ? 'dispSocialloginMemberAgreement' : 'dispSocialloginMemberSignup', 'service', $oDriver->getService()));
+				return $this->setRedirectUrl(getNotEncodedUrl('', 'mid', self::getMemberMid(), 'act', $agreements ? 'dispSocialloginMemberAgreement' : 'dispSocialloginMemberSignup', 'service', $oDriver->getService()));
 			}
 
 			Context::setRequestMethod('POST');
@@ -907,7 +907,7 @@ class Connect extends Base
 			if ($member_info->denied !== 'Y' && substr($member_info->limit_date ?? '', 0, 8) < date('Ymd') && AgreementModel::getPendingAgreements($member_info->member_srl))
 			{
 				$_SESSION['sociallogin_pending_login'] = ['member_srl' => $member_info->member_srl, 'sns_args' => $args, 'time' => time()];
-				return $this->setRedirectUrl(getNotEncodedUrl('', 'module', 'member', 'act', 'dispSocialloginMemberAgreement'));
+				return $this->setRedirectUrl(getNotEncodedUrl('', 'mid', self::getMemberMid(), 'act', 'dispSocialloginMemberAgreement'));
 			}
 
 			$output = $this->completeLogin($member_info, $args);

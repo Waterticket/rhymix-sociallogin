@@ -128,7 +128,7 @@ class User extends Base
 		if ($type == 'register' && !UserModel::isRegisterVerified())
 		{
 			$_SESSION['sociallogin_target'] = 'dispSocialloginSnsManage';
-			$this->setRedirectUrl(getNotEncodedUrl('', 'mid', 'member', 'act', 'dispSocialloginMemberAuthRecheck'));
+			$this->setRedirectUrl(getNotEncodedUrl('', 'mid', self::getMemberMid(), 'act', 'dispSocialloginMemberAuthRecheck'));
 			return;
 		}
 
@@ -306,7 +306,7 @@ class User extends Base
 		if (empty($_SESSION['sociallogin_pending_login']))
 		{
 			$_SESSION['sociallogin_agreed'] = $agreed;
-			$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'member', 'act', 'dispSocialloginMemberSignup'));
+			$this->setRedirectUrl(getNotEncodedUrl('', 'mid', self::getMemberMid(), 'act', 'dispSocialloginMemberSignup'));
 			return;
 		}
 
@@ -343,7 +343,7 @@ class User extends Base
 		}
 
 		$_SESSION['sociallogin_add_info'] = ['member_srl' => $member_info->member_srl, 'redirect_url' => self::getAfterLoginUrl()];
-		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'member', 'act', 'dispSocialloginMemberAddInfo'));
+		$this->setRedirectUrl(getNotEncodedUrl('', 'mid', self::getMemberMid(), 'act', 'dispSocialloginMemberAddInfo'));
 	}
 
 	/**
@@ -489,7 +489,7 @@ class User extends Base
 		// 아직 응답하지 않은 약관이 있으면 약관 동의 화면으로 이동
 		if (array_diff_key(AgreementModel::getActiveAgreements(), $_SESSION['sociallogin_agreed'] ?? []))
 		{
-			$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'member', 'act', 'dispSocialloginMemberAgreement'));
+			$this->setRedirectUrl(getNotEncodedUrl('', 'mid', self::getMemberMid(), 'act', 'dispSocialloginMemberAgreement'));
 			return;
 		}
 
@@ -925,7 +925,7 @@ class User extends Base
 		unset($_SESSION['sociallogin_target']);
 
 		$this->setMessage('msg_register_auth_success');
-		$this->setRedirectUrl(getNotEncodedUrl('', 'mid', 'member', 'act', 'dispSocialloginSnsManage'));
+		$this->setRedirectUrl(getNotEncodedUrl('', 'mid', self::getMemberMid(), 'act', 'dispSocialloginSnsManage'));
 	}
 
 	public function dispSocialloginMemberModifyPassword()
@@ -1051,7 +1051,7 @@ class User extends Base
 		// 인증하지 않았거나 만료되었으면 처음부터 다시 진행
 		if (!UserModel::isLeaveVerified())
 		{
-			$this->setRedirectUrl(getNotEncodedUrl('', 'mid', 'member', 'act', 'dispMemberLeave'));
+			$this->setRedirectUrl(getNotEncodedUrl('', 'mid', self::getMemberMid(), 'act', 'dispMemberLeave'));
 			return;
 		}
 

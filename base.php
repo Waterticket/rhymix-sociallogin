@@ -97,6 +97,14 @@ class Base extends \ModuleObject
 	}
 
 	/**
+	 * 회원 화면의 mid. 회원 설정에서 바꿀 수 있으므로 'member'를 직접 쓰지 않음
+	 */
+	public static function getMemberMid(): string
+	{
+		return (\MemberModel::getMemberConfig()->mid ?? '') ?: 'member';
+	}
+
+	/**
 	 * Get Library for sns
 	 * @param $driver_name
 	 * @return Drivers\Base

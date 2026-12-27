@@ -70,7 +70,7 @@ class EventHandlers extends Base
 				$redirect_act = 'dispSocialloginMemberAuthRecheck';
 			}
 
-			header('Location: ' . getNotEncodedUrl('', 'mid', 'member', 'act', $redirect_act), true, 302);
+			header('Location: ' . getNotEncodedUrl('', 'mid', self::getMemberMid(), 'act', $redirect_act), true, 302);
 			Context::close();
 			exit;
 		}
@@ -95,7 +95,7 @@ class EventHandlers extends Base
 		$userSNSList = \Rhymix\Modules\Sociallogin\Models\User::getMemberSnsList(\Rhymix\Framework\Session::getMemberSrl(), 'recheck');
 		if($userSNSList)
 		{
-			$redirect_url = getNotEncodedUrl('', 'mid', 'member', 'act', 'dispSocialloginMemberAuthRecheck');
+			$redirect_url = getNotEncodedUrl('', 'mid', self::getMemberMid(), 'act', 'dispSocialloginMemberAuthRecheck');
 
 			$_SESSION['sociallogin_target'] = $actTarget;
 			header('Location: ' . $redirect_url, true, 302);
