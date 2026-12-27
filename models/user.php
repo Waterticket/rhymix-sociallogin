@@ -5,6 +5,7 @@ namespace Rhymix\Modules\Sociallogin\Models;
 use Context;
 use MemberModel;
 use Rhymix\Framework\Session;
+use Rhymix\Modules\Sociallogin\Api\SocialLogin;
 use Rhymix\Modules\Sociallogin\Base;
 
 class User extends Base
@@ -274,7 +275,7 @@ class User extends Base
 	public static function getSocialloginButtons($type = 'login')
 	{
 		// SNS 로그인을 사용하지 않거나 선택한 서비스가 없으면 출력하지 않음
-		if ((self::getConfig()->sns_login ?? '') !== 'Y' || !Config::isEnabled())
+		if (!SocialLogin::isEnabled())
 		{
 			return '';
 		}

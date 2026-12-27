@@ -36,6 +36,7 @@ GitHub에서는 push와 pull request마다 `.github/workflows/test.yml`이 PHP 8
 | 파일 | 확인하는 것 |
 |---|---|
 | `Unit/ConfigTest` | 설정이 비어 있거나 알 수 없는 서비스가 들어 있어도 안전한가, 상태를 바꾸는 액션은 POST만 받는가 |
+| `Unit/SocialLoginTest` | 외부 레이아웃에 공개한 메소드의 이름과 반환값이 유지되는가, 사용할 수 없는 서비스의 버튼을 숨기는가, Blade와 XE 템플릿에서 안내한 방법대로 출력되는가 |
 | `Unit/TokenTest` | 토큰을 암호화해 되돌릴 수 있는가, 손상된 토큰을 빈 값으로 처리하는가 |
 | `Unit/DriverTest` | Google·네이버·카카오·X의 인증 주소, 위조된 콜백, 사용자 취소, 비정상 응답, 인증되지 않은 이메일 |
 | `Unit/AppleDriverTest` | 위조된 응답과 ID 토큰, 보관한 응답의 재사용, 키 파일이 없을 때의 처리 |

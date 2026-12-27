@@ -26,12 +26,12 @@ class Service extends Base
 	 * 추가 화면에 표시할 등록 매뉴얼 주소. 비어 있으면 매뉴얼 버튼을 표시하지 않음
 	 */
 	public const MANUAL_URLS = [
-		'google' => 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/google.md',
-		'naver' => 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/naver.md',
-		'kakao' => 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/kakao.md',
-		'twitter' => 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/x.md',
-		'apple' => 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/apple.md',
-		'oidc' => 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/openid-connect.md',
+		'google' => 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/services/google.md',
+		'naver' => 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/services/naver.md',
+		'kakao' => 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/services/kakao.md',
+		'twitter' => 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/services/x.md',
+		'apple' => 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/services/apple.md',
+		'oidc' => 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/services/openid-connect.md',
 	];
 
 	/**
