@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <module>
 	<actions>
-		<action name="dispSocialloginSnsManage" class="Controllers\User" standalone="true"/>
-		<action name="dispSocialloginConnectSns" class="Controllers\User" standalone="true"/>
-		<action name="dispSocialloginSnsProfile" class="Controllers\User" standalone="true"/>
+		<action name="dispSocialloginSnsManage" class="Controllers\User" standalone="true" route="social"/>
+		<action name="dispSocialloginConnectSns" class="Controllers\User" standalone="true" route="social/connect/$service:any/$type:word"/>
+		<action name="dispSocialloginSnsProfile" class="Controllers\User" standalone="true" route="social/profile/$member_srl:int"/>
 		<action name="procSocialloginSnsClear" class="Controllers\User" standalone="true"/>
 
 		<action name="procSocialloginCallback" class="Controllers\Connect" standalone="true" method="GET|POST" check_csrf="false">
