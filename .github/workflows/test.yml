@@ -47,6 +47,19 @@ jobs:
           path: sociallogin
           persist-credentials: false
 
+      # vendor/를 커밋해 배포하므로, composer.lock만 갱신되면 옛 라이브러리로 테스트하고 배포하게 된다.
+      - name: Check vendor matches composer.lock
+        working-directory: sociallogin
+        shell: bash # pipefail을 켜서 jq 오류도 실패로 처리한다.
+        run: |
+          list() { jq -r '.packages[] | "\(.name) \(.version) \(.dist.reference)"' "$1" | sort; }
+          list composer.lock > "${RUNNER_TEMP}/lock.txt"
+          list vendor/composer/installed.json > "${RUNNER_TEMP}/vendor.txt"
+          if ! diff "${RUNNER_TEMP}/lock.txt" "${RUNNER_TEMP}/vendor.txt"; then
+            echo "::error::vendor/가 composer.lock과 다릅니다. composer install을 실행하고 vendor/를 커밋하세요."
+            exit 1
+          fi
+
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:

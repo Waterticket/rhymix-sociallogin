@@ -1,0 +1,22 @@
+version: 2
+
+updates:
+  # Dependabot은 composer.json과 composer.lock만 고치고 vendor/는 갱신하지 않는다.
+  # PR 브랜치에서 composer install을 실행하고 vendor/를 커밋해야 테스트를 통과한다.
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    # php-jwt처럼 다른 라이브러리가 사용하는 간접 의존성도 포함한다.
+    allow:
+      - dependency-type: all
+    groups:
+      composer:
+        patterns: ['*']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
