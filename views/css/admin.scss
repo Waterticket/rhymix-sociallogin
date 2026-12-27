@@ -399,6 +399,19 @@
 		}
 	}
 
+	// 접을 수 있는 설정 카드. 다른 카드와 같은 여백과 제목 크기를 사용
+	.sla-card.sla-details {
+		margin-top: 0;
+		padding: 24px;
+		border-radius: 12px;
+
+		summary {
+			font-size: 15px;
+			font-weight: 700;
+			line-height: 1.4;
+		}
+	}
+
 	// 설정 한 줄 (설명은 왼쪽, 입력은 오른쪽)
 	.sla-row {
 		display: flex;
@@ -1185,7 +1198,8 @@
 	}
 
 	@media (max-width: 640px) {
-		.sla-card {
+		.sla-card,
+		.sla-card.sla-details {
 			padding: 18px 16px;
 		}
 

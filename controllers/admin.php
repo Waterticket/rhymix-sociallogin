@@ -707,7 +707,6 @@ class Admin extends Base
 			'mlayout_srl',
 			'mskin',
 			'sns_login',
-			'default_login',
 			'default_signup',
 			'delete_member_forbid',
 			'sns_follower_count',

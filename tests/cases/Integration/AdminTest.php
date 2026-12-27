@@ -144,7 +144,7 @@ class AdminTest extends TestCase
 
 	public function testPrivacyPolicyUrl(): void
 	{
-		$save = fn(string $url) => $this->_call('procSocialloginAdminSetting', array_diff_key(Fixture::CONFIG, ['sns_services' => 1]) + ['privacy_policy_url' => $url, 'verify_unverified_email' => 'Y', 'layout_srl' => 0, 'mlayout_srl' => 0, 'default_login' => 'Y', 'store_token' => 'N']);
+		$save = fn(string $url) => $this->_call('procSocialloginAdminSetting', array_diff_key(Fixture::CONFIG, ['sns_services' => 1]) + ['privacy_policy_url' => $url, 'verify_unverified_email' => 'Y', 'layout_srl' => 0, 'mlayout_srl' => 0, 'store_token' => 'N']);
 		foreach (['javascript:alert(1)', '//evil.test', '/a"onclick="x', 'privacy', "/a\nb"] as $url)
 		{
 			$this->rejects(fn() => $save($url), 'msg_invalid_privacy_policy_url', json_encode($url));
