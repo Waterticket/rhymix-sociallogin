@@ -55,7 +55,8 @@ class SocialLoginTest extends TestCase
 			$this->same(SocialLogin::getLoginUrl($sns->service), $sns->login_url);
 			$this->same($sns->service === 'oidc', $sns->icon_url !== '', "{$sns->service}: 아이콘은 OpenID Connect에만 있다");
 
-			parse_str(parse_url(html_entity_decode($sns->login_url), PHP_URL_QUERY), $query);
+			$this->ok(!str_contains($sns->login_url, '&amp;'), "{$sns->service}: 주소는 이스케이프하지 않은 원본이다");
+			parse_str(parse_url($sns->login_url, PHP_URL_QUERY), $query);
 			$this->same(['dispSocialloginConnectSns', $sns->service, 'login'], [$query['act'] ?? null, $query['service'] ?? null, $query['type'] ?? null]);
 		}
 		$this->same(6, count(SocialLogin::getServices()));
@@ -90,9 +91,9 @@ class SocialLoginTest extends TestCase
 			TEMPLATE,
 		'html' => <<<'TEMPLATE'
 			<div cond="!$is_logged && class_exists('{class}') && \{class}::isEnabled()">
-				<a cond="\{class}::isServiceEnabled('kakao')" href="{\{class}::getLoginUrl('kakao')}" class="single">카카오</a>
+				<a cond="\{class}::isServiceEnabled('kakao')" href="{\{class}::getLoginUrl('kakao')|escape}" class="single">카카오</a>
 				{@ $sns_list = \{class}::getServices()}
-				<a loop="$sns_list => $sns" href="{$sns->login_url}" class="list">{$sns->title|escape}</a>
+				<a loop="$sns_list => $sns" href="{$sns->login_url|escape}" class="list">{$sns->title|escape}</a>
 			</div>
 			TEMPLATE,
 	];
@@ -114,7 +115,7 @@ class SocialLoginTest extends TestCase
 			Fixture::config(['sns_services' => ['google', 'kakao']]);
 			$html = $this->_render($extension);
 			$this->same([1, 2], [substr_count($html, 'class="single"'), substr_count($html, 'class="list"')], "{$extension}: 켜진 서비스만 표시한다");
-			$this->ok(str_contains($html, 'href="' . SocialLogin::getLoginUrl('kakao') . '"'), "{$extension}: 주소를 두 번 이스케이프하지 않는다");
+			$this->ok(str_contains($html, 'href="' . escape(SocialLogin::getLoginUrl('kakao')) . '"'), "{$extension}: 주소를 한 번만 이스케이프한다");
 
 			Fixture::config(['sns_services' => ['google']]);
 			$html = $this->_render($extension);

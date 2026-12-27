@@ -33,17 +33,17 @@ class SocialLogin
 	}
 
 	/**
-	 * 로그인을 시작하는 주소. getUrl()처럼 HTML에 바로 출력할 수 있도록 이스케이프되어 있으며, 사용할 수 없는 서비스는 빈 문자열
+	 * 로그인을 시작하는 주소. 이스케이프되지 않은 값이므로 HTML에 출력할 때 이스케이프해야 하며, 사용할 수 없는 서비스는 빈 문자열
 	 */
 	public static function getLoginUrl(string $service): string
 	{
-		return self::isServiceEnabled($service) ? Config::getAuthUrl($service, 'login') : '';
+		return self::isServiceEnabled($service) ? Config::getAuthUrl($service, 'login', false) : '';
 	}
 
 	/**
 	 * 로그인 버튼을 표시할 서비스 목록
 	 *
-	 * title은 관리자가 입력한 값일 수 있으므로 출력할 때 이스케이프해야 함. icon_url은 OpenID Connect가 아니면 빈 문자열
+	 * 모든 값은 이스케이프되지 않은 원본이므로 HTML에 출력할 때 이스케이프해야 함. title은 관리자가 입력한 값일 수 있음. icon_url은 OpenID Connect가 아니면 빈 문자열
 	 *
 	 * @return array<int, object{service: string, title: string, login_url: string, icon_url: string}>
 	 */
@@ -52,7 +52,7 @@ class SocialLogin
 		return self::isEnabled() ? array_values(array_map(fn($sns) => (object)[
 			'service' => $sns->name,
 			'title' => $sns->title,
-			'login_url' => $sns->auth_url,
+			'login_url' => Config::getAuthUrl($sns->name, 'login', false),
 			'icon_url' => $sns->icon_url,
 		], Config::getUseSNSList('login'))) : [];
 	}

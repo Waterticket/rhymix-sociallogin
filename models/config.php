@@ -95,9 +95,11 @@ class Config extends Base
 
 	/**
 	 * @brief SNS 인증 URL
+	 *
+	 * @param bool $encode HTML에 바로 출력할 수 있도록 이스케이프할지 여부
 	 */
-	public static function getAuthUrl($service, $type)
+	public static function getAuthUrl($service, $type, bool $encode = true)
 	{
-		return getUrl('', 'mid', \Context::get('mid'), 'act', 'dispSocialloginConnectSns', 'service', $service, 'type', $type, 'redirect', $_SERVER['QUERY_STRING']);
+		return ($encode ? 'getUrl' : 'getNotEncodedUrl')('', 'mid', \Context::get('mid'), 'act', 'dispSocialloginConnectSns', 'service', $service, 'type', $type, 'redirect', $_SERVER['QUERY_STRING']);
 	}
 }
