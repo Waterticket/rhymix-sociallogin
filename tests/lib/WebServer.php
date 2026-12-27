@@ -58,7 +58,7 @@ class WebServer
 	 * @param array $cookies 요청에 사용하고 응답의 쿠키로 갱신한다
 	 * @return object{status: int, location: string, body: string, set_cookie: bool}
 	 */
-	public static function request(string $url, array &$cookies = [], ?array $post = null, array $headers = []): object
+	public static function request(string $url, array &$cookies = [], array|string|null $post = null, array $headers = []): object
 	{
 		$response = (object)['status' => 0, 'location' => '', 'body' => '', 'set_cookie' => false];
 		$curl = curl_init($url);
@@ -85,7 +85,7 @@ class WebServer
 		]);
 		if ($post !== null)
 		{
-			curl_setopt($curl, CURLOPT_POSTFIELDS, http_build_query($post));
+			curl_setopt($curl, CURLOPT_POSTFIELDS, is_array($post) ? http_build_query($post) : $post);
 		}
 		$response->body = strval(curl_exec($curl));
 		// 코어는 응답을 버퍼에 담은 뒤 이동할 때 302 대신 meta refresh를 사용한다

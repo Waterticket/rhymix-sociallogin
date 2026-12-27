@@ -1,0 +1,11 @@
+<query id="updateMemberMailing" action="update">
+	<tables>
+		<table name="member" />
+	</tables>
+	<columns>
+		<column name="allow_mailing" var="allow_mailing" notnull="notnull" />
+	</columns>
+	<conditions>
+		<condition operation="equal" column="member_srl" var="member_srl" filter="number" notnull="notnull" />
+	</conditions>
+</query>

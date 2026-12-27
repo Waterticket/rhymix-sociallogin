@@ -42,6 +42,9 @@
 							@else
 								{{ $val->name }}
 							@endif
+							@if (in_array($val->email_forwarding ?? '', ['N', 'M'], true))
+								<span class="sla-badge is-neutral">{{ $lang->email_forwarding_off }}</span>
+							@endif
 						</td>
 						<td>{{ zdate($val->regdate, 'Y-m-d') }}</td>
 					</tr>

@@ -9,6 +9,9 @@ class Apple extends Base
 	 */
 	const RESPONSE_LIFETIME = 300;
 
+	const ISSUER = 'https://appleid.apple.com';
+	const JWKS_URI = 'https://appleid.apple.com/auth/keys';
+
 	public $oProvider = null;
 	public $token = null;
 	protected $user = null;
@@ -237,6 +240,35 @@ class Apple extends Base
 	public function revokeMemberToken(object $sns_info): void
 	{
 		$this->revokeToken(strval($sns_info->refresh_token ?: $sns_info->access_token));
+	}
+
+	/**
+	 * Apple 계정 변경 알림(server-to-server notification)의 서명을 검증하고 이벤트를 반환
+	 *
+	 * @return object{type: string, sub: string, email: string, time: int}
+	 */
+	public function parseNotification(string $payload): object
+	{
+		$claims = \Rhymix\Modules\Sociallogin\Models\IdToken::decode($payload, self::JWKS_URI);
+
+		// 알림 주소는 App ID에 등록하므로 aud가 Services ID가 아니라 App ID일 수 있음
+		$audiences = array_filter([$this->config->apple_client_id ?? '', $this->config->apple_app_id ?? '']);
+		if (($claims['iss'] ?? null) !== self::ISSUER || !in_array($claims['aud'] ?? null, $audiences, true))
+		{
+			throw new \Rhymix\Framework\Exceptions\InvalidRequest;
+		}
+
+		// 문서의 예시는 객체이지만 JSON 문자열로 전달되는 경우도 처리
+		$event = $claims['events'] ?? null;
+		$event = is_string($event) ? json_decode($event, true) : $event;
+		$time = $event['event_time'] ?? $claims['iat'] ?? null;
+		if (!is_string($event['type'] ?? null) || !is_string($event['sub'] ?? null) || $event['sub'] === '' || !is_numeric($time))
+		{
+			throw new \Rhymix\Framework\Exceptions\InvalidRequest;
+		}
+
+		// 밀리초 단위로 전달되면 초 단위로 변환
+		return (object)['type' => $event['type'], 'sub' => $event['sub'], 'email' => is_string($event['email'] ?? null) ? $event['email'] : '', 'time' => intval($time > 100000000000 ? $time / 1000 : $time)];
 	}
 
 	private static function _getResponseCacheKey(string $key): string

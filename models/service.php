@@ -67,6 +67,7 @@ class Service extends Base
 		],
 		'apple' => [
 			'client_id' => ['label' => 'Client ID (Services ID)', 'step' => 'key'],
+			'app_id' => ['label' => 'App ID (Bundle ID)', 'step' => 'key', 'optional' => true],
 			'team_id' => ['label' => 'Team ID', 'step' => 'key'],
 			'file_key' => ['label' => 'File key (Key ID)', 'step' => 'file'],
 		],
@@ -212,7 +213,8 @@ class Service extends Base
 			'naver' => ['서비스 URL' => $site_url . '/', '네이버 로그인 Callback URL' => $callback_url],
 			'kakao' => ['앱 대표 도메인' => $site_url, '카카오 로그인 리다이렉트 URI' => $callback_url],
 			'twitter' => ['콜백 URI / 리다이렉트 URL' => $callback_url, '웹사이트 URL' => $site_url],
-			'apple' => ['Domains and Subdomains' => parse_url($site_url, PHP_URL_HOST), 'Return URLs' => $callback_url],
+			'apple' => ['Domains and Subdomains' => parse_url($site_url, PHP_URL_HOST), 'Return URLs' => $callback_url,
+				'Server-to-Server Notification Endpoint' => getNotEncodedFullUrl('', 'module', 'sociallogin', 'act', 'procSocialloginAppleNotification')],
 			default => ['Redirect URI' => $callback_url],
 		};
 	}

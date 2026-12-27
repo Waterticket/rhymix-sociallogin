@@ -108,7 +108,7 @@ class ConfigTest extends TestCase
 		foreach ($actions as $name => $action)
 		{
 			$this->ok(method_exists('Rhymix\\Modules\\Sociallogin\\' . $action->class_name, $name), "{$name}: 메서드가 있어야 한다");
-			if (str_starts_with($name, 'proc') && $name !== 'procSocialloginCallback')
+			if (str_starts_with($name, 'proc') && !in_array($name, ['procSocialloginCallback', 'procSocialloginAppleNotification'], true))
 			{
 				$this->same(['POST', 'true'], [$action->method, $action->check_csrf], "{$name}: POST만 허용하고 CSRF를 검사한다");
 			}

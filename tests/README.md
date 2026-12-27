@@ -49,6 +49,7 @@ GitHub에서는 push와 pull request마다 `.github/workflows/test.yml`이 PHP 8
 | `Integration/PhoneCodeTest` | 문자로 인증한 번호로만 가입되는가, 가입 시 전화번호 인증을 끄면 SNS에서 받은 번호를 인증된 것으로 처리하는가, 사용 중인 번호를 안내하는가, 회원 설정이 꺼져 있으면 적용되지 않는가 |
 | `Integration/LoginTest` | 다른 회원으로 로그인되지 않는가, 차단된 회원과 위조·재사용된 콜백을 거부하는가 |
 | `Integration/GoogleOneTapTest` | 위조·재사용된 One Tap 토큰을 거부하는가, 기존 연결·가입 절차와 저장된 토큰을 그대로 유지하는가 |
+| `Integration/AppleNotificationTest` | 위조된 Apple 계정 변경 알림을 거부하는가, 예전 알림으로 새 연결을 지울 수 없는가, 회원을 삭제하지 않는가 |
 | `Integration/AccountTest` | 본인 확인 없이 연결·탈퇴·비밀번호 변경을 할 수 없는가, 마지막 로그인 수단을 지우지 않는가 |
 | `Integration/AdminTest` | 서비스 저장·삭제, 연결 테스트가 회원 정보를 바꾸지 않는가, Apple 키 파일의 노출 검사 |
 | `Integration/HttpFlowTest` | 웹서버에 실제 요청을 보내 가입부터 로그인까지 확인. CSRF, 관리자 권한, 세션 교체, Apple의 POST 응답, 화면 출력 |

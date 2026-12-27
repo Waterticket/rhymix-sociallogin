@@ -59,6 +59,15 @@ class InstallTest extends TestCase
 		$this->same([255, 'google-1', false], [(int)DB::getInstance()->getColumnInfo('sociallogin', 'service_id')->size, Fixture::rows('SELECT service_id FROM sociallogin')[0]->service_id, Install::getInstance()->checkUpdate()]);
 	}
 
+	public function testUpdateAddsEmailForwarding(): void
+	{
+		Fixture::link(Fixture::member(), 'apple', 'apple-1');
+		DB::getInstance()->dropColumn('sociallogin', 'email_forwarding');
+		$this->same(true, Install::getInstance()->checkUpdate());
+		$this->ok(Install::getInstance()->moduleUpdate()->toBool(), '업데이트 성공');
+		$this->same([true, 1, false], [DB::getInstance()->isColumnExists('sociallogin', 'email_forwarding'), Fixture::count('sociallogin'), Install::getInstance()->checkUpdate()]);
+	}
+
 	public function testReinstallKeepsConfig(): void
 	{
 		Fixture::config(['sns_login' => 'N', 'skin' => 'default']);

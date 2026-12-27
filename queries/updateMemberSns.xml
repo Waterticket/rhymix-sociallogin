@@ -10,6 +10,7 @@
 		<column name="profile_info" var="profile_info" />
 		<column name="access_token" var="access_token" />
 		<column name="refresh_token" var="refresh_token" />
+		<column name="email_forwarding" var="email_forwarding" />
 		<column name="linkage" var="linkage" />
 	</columns>
 	<conditions>

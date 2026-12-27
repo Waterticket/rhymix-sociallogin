@@ -219,6 +219,17 @@ class HttpFlowTest extends TestCase
 		}
 	}
 
+	/** Apple 서버는 쿠키와 CSRF 토큰 없이 JSON을 보낸다. */
+	public function testAppleNotificationEndpoint(): void
+	{
+		$url = \Rhymix\Modules\Sociallogin\Models\Service::getUrlsToRegister('apple')['Server-to-Server Notification Endpoint'];
+		$this->ok(str_contains($url, 'procSocialloginAppleNotification'), $url);
+		$cookies = [];
+		$response = WebServer::request($url, $cookies, '{"payload":"x"}', ['Content-Type: application/json']);
+		// 요청이 막히지 않고 액션까지 전달되면, 서명이 잘못된 알림이므로 오류 메시지 없이 400으로 응답한다
+		$this->same([400, 0], [$response->status, json_decode($response->body)->error ?? null], $response->body);
+	}
+
 	/** 화면이 PHP 버전에 관계없이 오류 없이 표시되는가 */
 	public function testScreensRender(): void
 	{
@@ -251,6 +262,11 @@ class HttpFlowTest extends TestCase
 			$this->ok($response->status === 200 && str_contains($response->body, 'sla-tabs'), "관리자 {$name}: {$response->status}");
 			$this->ok(!str_contains($response->body, '<script>alert(1)') && !str_contains($response->body, '<b>이름</b>'), "관리자 {$name}: 외부 값을 이스케이프한다");
 		}
+		$this->ok(!str_contains($this->_get('dispSocialloginAdminSnsList', $cookies, ['module' => 'admin'])->body, '메일 전달 꺼짐'), '메일 전달이 켜진 회원');
+		DB::getInstance()->query("UPDATE `sociallogin` SET email_forwarding = 'N' WHERE service_id = 'admin-sns'");
+		$this->ok(str_contains($this->_get('dispSocialloginAdminSnsList', $cookies, ['module' => 'admin'])->body, '메일 전달 꺼짐'), '메일 전달이 꺼진 회원');
+		$body = $this->_get('dispSocialloginAdminServiceForm', $cookies, ['module' => 'admin', 'service' => 'apple'])->body;
+		$this->ok(str_contains($body, 'name="app_id"') && str_contains($body, 'procSocialloginAppleNotification'), 'Apple 알림 주소와 App ID 입력란');
 		$response = $this->_get('dispSocialloginAdminServiceForm', $cookies, ['module' => 'admin', 'service' => 'oidc']);
 		$this->ok($response->status === 200 && !str_contains($response->body, 'secret-1'), 'OpenID Connect 시크릿을 화면에 표시하지 않는다');
 	}

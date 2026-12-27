@@ -145,6 +145,7 @@ class Admin extends Base
 			'auth_request',
 			'register',
 			'sns_clear',
+			'sns_notification',
 			'login',
 			'recheck',
 			'linkage',

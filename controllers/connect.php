@@ -25,6 +25,138 @@ class Connect extends Base
 	public const PROFILE_IMAGE_MAX_SIZE = 5 * 1024 * 1024;
 
 	/**
+	 * Apple 계정 변경 알림 수신. Apple 서버가 직접 호출하므로 로그인이나 CSRF 토큰 대신 서명으로 확인
+	 */
+	public function procSocialloginAppleNotification()
+	{
+		Context::setResponseMethod('JSON');
+
+		$payload = Context::get('payload');
+		if (!ServiceModel::isRegistered('apple') || !is_string($payload) || $payload === '' || strlen($payload) > 8192)
+		{
+			$this->_failNotification(400);
+			return;
+		}
+
+		try
+		{
+			$event = self::getDriver('apple')->parseNotification($payload);
+		}
+		catch (\Throwable $e)
+		{
+			// Apple의 공개키를 받지 못한 것은 알림의 문제가 아니므로 구분
+			$this->_failNotification($e->getMessage() === 'sociallogin.msg_oidc_jwks_failed' ? 500 : 400);
+			return;
+		}
+
+		// 연결된 회원이 없거나, 연결을 해제하고 다시 연결하기 전에 발생한 이벤트는 무시
+		$sns_info = UserModel::getMemberSnsById($event->sub, 'apple');
+		if (!$sns_info || $event->time < ztime($sns_info->regdate))
+		{
+			return;
+		}
+
+		$args = new \stdClass;
+		$args->member_srl = $sns_info->member_srl;
+		$args->service = 'apple';
+		switch ($event->type)
+		{
+			case 'email-disabled':
+			case 'email-enabled':
+				$allow_mailing = $this->_updateEmailForwarding($event, $sns_info);
+				$output = new BaseObject($allow_mailing === false ? -1 : 0);
+				break;
+
+			// 연결을 삭제하면 다시 동의해도 이메일 중복으로 로그인할 수 없으므로, 무효가 된 토큰만 삭제
+			case 'consent-revoked':
+				$args->access_token = $args->refresh_token = '';
+				$output = executeQuery('sociallogin.updateMemberSns', $args);
+				break;
+
+			case 'account-deleted':
+				$output = executeQuery('sociallogin.deleteMemberSns', $args);
+				break;
+
+			default:
+				return;
+		}
+		if (!$output->toBool())
+		{
+			$this->_failNotification(500);
+			return;
+		}
+
+		// 로그 기록
+		$info = new \stdClass;
+		$info->sns = 'apple';
+		$info->type = str_replace('-', '_', $event->type) . (empty($allow_mailing) ? '' : '_mailing');
+		$info->member_srl = $sns_info->member_srl;
+		self::logRecord('procSocialloginAppleNotification', $info);
+	}
+
+	/**
+	 * 메일 전달 상태를 저장하고 회원의 메일 수신 여부에 반영
+	 *
+	 * email_forwarding 값은 Y(켜짐), N(꺼짐), M(꺼짐, 이 알림 때문에 메일 수신을 해제함).
+	 * 회원이 사이트에서 직접 거부한 메일 수신을 다시 켜지 않도록, M인 경우에만 되돌림
+	 *
+	 * @return string|false|null 변경한 메일 수신 여부. 변경하지 않았으면 null, 저장하지 못했으면 false
+	 */
+	protected function _updateEmailForwarding(object $event, object $sns_info)
+	{
+		$member_info = MemberModel::getMemberInfoByMemberSrl($sns_info->member_srl);
+		$was_changed = ($sns_info->email_forwarding ?? '') === 'M';
+		$allow_mailing = null;
+		if ($event->type === 'email-enabled')
+		{
+			$email_forwarding = 'Y';
+			if ($was_changed && $member_info->allow_mailing !== 'Y')
+			{
+				$allow_mailing = 'Y';
+			}
+		}
+		// 다른 이메일 주소를 사용하는 회원은 전달을 꺼도 메일을 받을 수 있으므로 제외
+		elseif ($event->email !== '' && strcasecmp($event->email, $member_info->email_address ?? '') === 0 && $member_info->allow_mailing === 'Y')
+		{
+			$email_forwarding = 'M';
+			$allow_mailing = 'N';
+		}
+		else
+		{
+			$email_forwarding = $was_changed ? 'M' : 'N';
+		}
+
+		$oDB = \Rhymix\Framework\DB::getInstance();
+		$oDB->begin();
+		$output = executeQuery('sociallogin.updateMemberSns', ['member_srl' => $sns_info->member_srl, 'service' => 'apple', 'email_forwarding' => $email_forwarding]);
+		if ($output->toBool() && $allow_mailing)
+		{
+			$output = executeQuery('sociallogin.updateMemberMailing', ['member_srl' => $sns_info->member_srl, 'allow_mailing' => $allow_mailing]);
+		}
+		if (!$output->toBool())
+		{
+			$oDB->rollback();
+			return false;
+		}
+		$oDB->commit();
+		MemberController::clearMemberCache($sns_info->member_srl);
+
+		return $allow_mailing;
+	}
+
+	/**
+	 * 코어는 JSON 응답의 상태 코드를 전송하지 않으므로 직접 지정
+	 */
+	protected function _failNotification(int $status): void
+	{
+		$this->setHttpStatusCode($status);
+		if (!headers_sent())
+		{
+			http_response_code($status);
+		}
+	}
+
+	/**
 	 * @brief Callback
 	 **/
 	public function procSocialloginCallback()

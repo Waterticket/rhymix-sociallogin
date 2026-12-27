@@ -200,6 +200,12 @@ class Base extends \ModuleObject
 				$args->content = sprintf(lang('sns_connect_clear'), $info->sns);
 				break;
 
+			case 'procSocialloginAppleNotification' :
+				$args->category = 'sns_notification';
+				$args->content = sprintf(lang('sociallogin.sns_connect_notification'), $info->sns, lang('sociallogin.apple_event_' . $info->type));
+				$args->member_srl = $info->member_srl;
+				break;
+
 			case 'dispSocialloginConnectSns' :
 				$args->category = 'auth_request';
 				$args->content = sprintf(lang('sns_connect_auth_request'), $info->sns);
@@ -251,7 +257,7 @@ class Base extends \ModuleObject
 
 		$args->act = $act;
 		$args->micro_time = microtime(true);
-		$args->member_srl = Context::get('logged_info')->member_srl ?? null;
+		$args->member_srl ??= Context::get('logged_info')->member_srl ?? null;
 
 		executeQuery('sociallogin.insertLogRecord', $args);
 	}

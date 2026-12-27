@@ -10,6 +10,10 @@
 			<route route="callback/$service" priority="100" />
 		</action>
 
+		<action name="procSocialloginAppleNotification" class="Controllers\Connect" standalone="true" method="POST" check_csrf="false">
+			<route route="notification/apple" priority="100" />
+		</action>
+
 		<action name="procSocialloginGoogleOneTapNonce" class="Controllers\Connect" standalone="true" />
 		<action name="procSocialloginGoogleOneTap" class="Controllers\Connect" standalone="true" />
 

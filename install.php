@@ -63,7 +63,7 @@ class Install extends Base
 				return true;
 			}
 		}
-		return count(self::_getTablesToWiden()) > 0 || !Models\LogCleaner::isSynced();
+		return count(self::_getTablesToWiden()) > 0 || !DB::getInstance()->isColumnExists('sociallogin', 'email_forwarding') || !Models\LogCleaner::isSynced();
 	}
 
 	public function moduleUpdate()
@@ -86,6 +86,16 @@ class Install extends Base
 		foreach (self::_getTablesToWiden() as $table_name)
 		{
 			$output = DB::getInstance()->modifyColumn($table_name, 'service_id', 'varchar', 255, null, true);
+			if (!$output->toBool())
+			{
+				return $output;
+			}
+		}
+
+		// Apple 이메일 가리기 주소의 메일 전달 상태
+		if (!DB::getInstance()->isColumnExists('sociallogin', 'email_forwarding'))
+		{
+			$output = DB::getInstance()->addColumn('sociallogin', 'email_forwarding', 'char', 1, null, false, 'refresh_token');
 			if (!$output->toBool())
 			{
 				return $output;
