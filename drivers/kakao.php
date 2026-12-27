@@ -142,7 +142,7 @@ class Kakao extends Base
 		// 카카오는 프로필 주소를 제공하지 않음
 		$profileValue['url'] = '';
 		// 가입할 때 회원 정보에 입력할 항목만 사용
-		$profileValue['etc'] = ['kakao_account' => array_intersect_key($account, array_flip(['birthyear', 'birthday', 'birthday_type']))];
+		$profileValue['etc'] = ['kakao_account' => array_intersect_key($account, array_flip(['birthyear', 'birthday', 'birthday_type', 'phone_number', 'name', 'gender', 'age_range']))];
 
 		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('kakao', 'profile', $profileValue);
 		
@@ -206,6 +206,26 @@ class Kakao extends Base
 		if (!empty($account['birthyear']) && !empty($account['birthday']) && ($account['birthday_type'] ?? '') !== 'LUNAR')
 		{
 			$extend->birthday = $account['birthyear'] . $account['birthday'];
+		}
+
+		// 전화번호 (+82 10-1234-5678 형식)
+		$extend->phone_number = strval($account['phone_number'] ?? '');
+
+		// 이름 (실명이므로 공개되는 닉네임과 SNS 프로필 이름에는 사용하지 않음)
+		$extend->user_name = strval($account['name'] ?? '');
+
+		// 성별
+		$extend->gender = match ($account['gender'] ?? '')
+		{
+			'male' => lang('sociallogin.sns_gender_male'),
+			'female' => lang('sociallogin.sns_gender_female'),
+			default => '',
+		};
+
+		// 연령대 (15~19는 10대로, 10세 미만은 입력하지 않음)
+		if (($age = intdiv(intval($account['age_range'] ?? 0), 10) * 10) > 0)
+		{
+			$extend->age = $age . '대';
 		}
 
 		return $extend;

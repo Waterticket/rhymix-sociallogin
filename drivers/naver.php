@@ -113,12 +113,8 @@ class Naver extends Base
 		// ID
 		$profileValue['sns_id'] = $profile['id'];
 
-		// 이름 (닉네임이 없거나 마스킹되어 있다면 이름으로 설정, 둘 다 제공되지 않을 수 있음)
+		// 닉네임 (제공되지 않을 수 있으며, 실명은 공개되지 않도록 대신 사용하지 않음)
 		$profileValue['user_name'] = ($profile['nickname'] ?? '') ?: 'Naver User';
-		if (!empty($profile['name']) && (empty($profile['nickname']) || preg_match('/\*$/', $profile['nickname'])))
-		{
-			$profileValue['user_name'] = $profile['name'];
-		}
 
 		// 프로필 이미지
 		$profileValue['profile_image'] = $profile['profile_image'] ?? '';
@@ -127,7 +123,7 @@ class Naver extends Base
 		$profileValue['url'] = '';
 
 		// 가입할 때 회원 정보에 입력할 항목만 사용
-		$profileValue['etc'] = array_intersect_key($profile, array_flip(['birthyear', 'birthday', 'gender', 'age']));
+		$profileValue['etc'] = array_intersect_key($profile, array_flip(['birthyear', 'birthday', 'gender', 'age', 'mobile', 'name']));
 
 		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('naver', 'profile', $profileValue);
 
@@ -215,6 +211,12 @@ class Naver extends Base
 		{
 			$extend->age = $age[0] . '대';
 		}
+
+		// 휴대전화번호
+		$extend->phone_number = strval($profile['mobile'] ?? '');
+
+		// 이름 (실명이므로 공개되는 닉네임과 SNS 프로필 이름에는 사용하지 않음)
+		$extend->user_name = strval($profile['name'] ?? '');
 
 		return $extend;
 	}

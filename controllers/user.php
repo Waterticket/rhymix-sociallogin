@@ -8,6 +8,8 @@ use MemberModel;
 use Mobile;
 use Rhymix\Framework\Exceptions\InvalidRequest;
 use Rhymix\Framework\Exception;
+use Rhymix\Framework\i18n;
+use Rhymix\Framework\Korea;
 use Rhymix\Framework\Pagination;
 use Rhymix\Framework\Session;
 use Rhymix\Modules\Sociallogin\Base;
@@ -470,7 +472,7 @@ class User extends Base
 		// 인증되지 않은 주소를 검증하도록 설정했으면 SNS가 인증을 보증하지 않는 이메일은 가입 화면에서 인증코드로 확인
 		$access_data = $_SESSION['sociallogin_access_data'];
 		return array_filter([
-			'user_name' => $access_data->name,
+			'user_name' => ($access_data->user_name ?? '') ?: $access_data->name,
 			'email_address' => !empty($_SESSION['tmp_sociallogin_input_add_info']['email_trusted']) ? $access_data->email : '',
 			'homepage' => $access_data->homepage,
 			'blog' => $access_data->blog,
@@ -538,7 +540,7 @@ class User extends Base
 				$input->value = $_SESSION['tmp_sociallogin_input_add_info']['nick_name'];
 				$formTag->inputTag = $input->getFormHTML();
 			}
-			elseif ($formTag->name === 'phone_number' && $oMemberView->member_config->phone_number_verify_by_sms === 'Y')
+			elseif ($formTag->name === 'phone_number')
 			{
 				$this->_setPhoneFormTag($formTag);
 			}
@@ -573,30 +575,103 @@ class User extends Base
 	}
 
 	/**
+	 * SNS에서 받은 전화번호의 국가와 회원 정보에 입력할 번호. 받지 못했거나 저장할 수 없는 번호이면 null
+	 */
+	protected function _getSocialPhone(): ?array
+	{
+		// 국가번호가 없으면 국내 번호로 판단
+		$number = trim($_SESSION['sociallogin_access_data']->phone_number ?? '');
+		$country = 'KOR';
+		if (preg_match('/^\+([0-9]+)[ -]+(.+)$/', $number, $matches))
+		{
+			$country = i18n::getCountryCodeByCallingCode($matches[1]);
+			$number = ($country === 'KOR' ? '0' . ltrim($matches[2], '0') : $matches[2]);
+		}
+		if ($country === 'KOR')
+		{
+			$number = Korea::isValidPhoneNumber($number) ? Korea::formatPhoneNumber($number) : '';
+		}
+
+		// 국가 선택란을 숨기면 기본 국가로 저장되므로 다른 국가의 번호는 사용하지 않음
+		$member_config = MemberModel::getMemberConfig();
+		if (!$country || !preg_match('/^[0-9][0-9 -]+$/', $number) || ($member_config->phone_number_hide_country === 'Y' && $member_config->phone_number_default_country !== $country))
+		{
+			return null;
+		}
+
+		return ['country' => $country, 'number' => $number];
+	}
+
+	/**
+	 * 문자 인증 없이 인증된 것으로 취급할 SNS 전화번호. 가입 시 전화번호 인증을 켜면 SNS에서 받은 번호도 문자로 인증해야 함
+	 */
+	protected function _getTrustedSocialPhone(): ?array
+	{
+		if (!ConfigModel::isPhoneVerificationAvailable() || ConfigModel::isPhoneVerificationRequired() || !($phone = $this->_getSocialPhone()))
+		{
+			return null;
+		}
+
+		// 다른 회원이 사용하는 번호로 고정하면 가입할 수 없으므로, 다른 번호를 입력할 수 있도록 제외
+		return $this->_isPhoneInUse($phone) ? null : $phone;
+	}
+
+	/**
+	 * 다른 회원이 이미 사용하고 있어 가입할 수 없는 전화번호인지 검사
+	 */
+	protected function _isPhoneInUse(array $phone): bool
+	{
+		return MemberModel::getMemberConfig()->phone_number_allow_duplicate !== 'Y' && MemberModel::getMemberSrlByPhoneNumber(preg_replace('/[^0-9]/', '', $phone['number']), $phone['country']);
+	}
+
+	/**
+	 * SNS에서 받은 전화번호를 기본값으로 제시하고, 문자 인증을 사용하면 인증 양식을 추가.
+	 * 가입 시 전화번호 인증이 꺼져 있으면 SNS에서 받은 번호를 인증된 번호로 표시.
+	 *
 	 * 전화번호 입력란에 인증코드 받기 버튼을 처음부터 표시하고, 이미 인증했으면 인증한 번호를 표시.
 	 * 발송과 확인은 회원 모듈의 액션을 그대로 사용
 	 */
 	protected function _setPhoneFormTag(object $formTag): void
 	{
+		$member_config = MemberModel::getMemberConfig();
+
+		if ($phone = $this->_getSocialPhone())
+		{
+			$formTag->inputTag = str_replace(
+				[' selected="selected"', '<option value="' . $phone['country'] . '"', 'class="phone_number" value=""'],
+				['', '<option value="' . $phone['country'] . '" selected="selected"', 'class="phone_number" value="' . $phone['number'] . '"'],
+				$formTag->inputTag);
+		}
+
+		if ($member_config->phone_number_verify_by_sms !== 'Y')
+		{
+			return;
+		}
+
 		if (ConfigModel::isPhoneVerificationRequired() && !str_contains($formTag->title, '<em'))
 		{
 			$formTag->title = '<em style="color:red">*</em> ' . $formTag->title;
 		}
 
-		$auth = $_SESSION['verify_by_sms'] ?? null;
-		if (!empty($auth['status']))
+		$auth = $this->_getTrustedSocialPhone() ?? (!empty($_SESSION['verify_by_sms']['status']) ? $_SESSION['verify_by_sms'] : null);
+		if ($auth)
 		{
 			$formTag->inputTag = sprintf('<input type="hidden" name="phone_country" value="%s" /><input type="tel" name="phone_number" id="phone_number" value="%s" readonly="readonly" /><p class="help-block" role="status">%s</p>',
 				escape($auth['country']), escape($auth['number']), lang('sociallogin.msg_phone_verified'));
 			return;
 		}
 
+		$is_in_use = $phone && $this->_isPhoneInUse($phone);
+
 		// 회원 모듈의 인증 버튼은 한 번 누르면 다시 사용할 수 없으므로 이메일 인증과 같은 구성으로 교체
 		$formTag->inputTag = preg_replace('~\s*<button type="button" class="btn verifySMS".*$~s', '', $formTag->inputTag) . sprintf(
 			'<div class="help-block" data-phone-code><button type="button" class="btn" data-phone-code-send data-resend="%1$s">%2$s</button>' .
 			'<div class="verifySMS_input_area" data-phone-code-form hidden><input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="%3$s" placeholder="%3$s" /> ' .
-			'<button type="button" class="btn" data-phone-code-confirm>%4$s</button></div></div><p class="help-block" data-phone-code-message role="status"></p>',
-			lang('sociallogin.cmd_resend_email_code'), lang('sociallogin.cmd_send_email_code'), lang('sociallogin.email_code'), lang('sociallogin.cmd_confirm_email_code'));
+			'<button type="button" class="btn" data-phone-code-confirm>%4$s</button></div></div><p class="help-block%7$s" data-phone-code-message data-in-use-error="%5$s" data-in-use-message="%6$s" role="status">%8$s</p>',
+			lang('sociallogin.cmd_resend_email_code'), lang('sociallogin.cmd_send_email_code'), lang('sociallogin.email_code'), lang('sociallogin.cmd_confirm_email_code'),
+			escape(lang('member.msg_exists_phone_number')), escape(lang('sociallogin.msg_sns_phone_in_use')),
+			$is_in_use ? ' is-warning' : '', $is_in_use ? lang('sociallogin.msg_sns_phone_in_use') : '');
+		Context::loadFile($this->module_path . 'views/css/verification_code.css');
 		Context::loadFile([$this->module_path . 'views/js/verification_code.js', 'body']);
 	}
 
@@ -711,6 +786,19 @@ class User extends Base
 			Context::set('phone_country', $phone_auth['country'], true);
 		}
 
+		// 화면에 고정해서 표시한 SNS 전화번호는 요청 값을 무시하고 SNS에서 받은 값을 사용
+		if ($social_phone = $this->_getTrustedSocialPhone())
+		{
+			Context::set('phone_country', $social_phone['country'], true);
+			Context::set('phone_number', $social_phone['number'], true);
+		}
+
+		// SNS 프로필 이미지를 사용하면 입력란을 표시하지 않으므로, 요청에 끼워 넣은 파일로 바뀌지 않도록 제거
+		if (isset($_SESSION['tmp_sociallogin_input_add_info']['profile_dir']))
+		{
+			Context::set('profile_image', null, true);
+		}
+
 		if (\SpamfilterModel::isCaptchaEnabled('signup'))
 		{
 			\SpamfilterModel::checkCaptchaResponse();
@@ -730,11 +818,23 @@ class User extends Base
 		// try 를 쓰는이유는 회원가입시 어떤 실패가 일어나는 경우 BaseObject으로 리턴하지 않기에 에러를 출력하기 위함입니다.
 		try
 		{
+			// 회원 모듈은 세션의 문자 인증 결과를 확인하므로 가입을 요청하는 동안에만 인증된 것으로 표시
+			if ($social_phone)
+			{
+				$_SESSION['verify_by_sms'] = $social_phone + ['status' => true];
+			}
 			$output = getController('member')->procMemberInsert();
 		}
 		catch (Exception $exception)
 		{
 			throw new Exception($exception->getMessage());
+		}
+		finally
+		{
+			if ($social_phone)
+			{
+				unset($_SESSION['verify_by_sms']);
+			}
 		}
 
 

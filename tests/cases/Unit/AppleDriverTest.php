@@ -54,14 +54,27 @@ class AppleDriverTest extends TestCase
 		$this->ok($output->toBool(), '인증 성공');
 		$this->ok(Base::getDriver('apple')->getSNSUserInfo()->toBool(), '프로필 성공');
 		$profile = Base::getDriverAuthData('apple')->profile;
-		$this->same(['apple-1', '길동 홍', 'a@test.invalid'], [$profile['sns_id'], $profile['user_name'], $profile['email_address']], '이메일은 서명된 값만 사용한다');
+		$this->same(['apple-1', '홍길동', 'a@test.invalid'], [$profile['sns_id'], $profile['user_name'], $profile['email_address']], '이메일은 서명된 값만 사용한다');
 		$this->same(['access' => 'apple-access', 'refresh' => 'apple-refresh'], Base::getDriverAuthData('apple')->token);
 
 		// 이름은 처음 한 번만 전달되므로 다시 시도할 때 세션의 이름을 사용한다
 		Fixture::startAuth('apple');
 		$this->_authenticate();
 		Base::getDriver('apple')->getSNSUserInfo();
-		$this->same('길동 홍', Base::getDriverAuthData('apple')->profile['user_name']);
+		$this->same('홍길동', Base::getDriverAuthData('apple')->profile['user_name']);
+	}
+
+	/** 한글 이름만 성을 앞에 붙이고, 다른 이름은 Apple이 보낸 순서를 유지한다. */
+	public function testNameOrder(): void
+	{
+		foreach ([['길동', '홍', '홍길동'], [' 길동 ', ' 홍 ', '홍길동'], ['길동', '', '길동'], ['', '홍', '홍'], ['John', 'Smith', 'John Smith'], ['길동', 'Hong', '길동 Hong'], ['太郎', '山田', '太郎 山田'], ['', '', 'Apple User']] as [$first, $last, $expected])
+		{
+			$_SESSION['social_apple_name'] = [];
+			Fixture::startAuth('apple');
+			$this->_authenticate([], ['user' => json_encode(['name' => ['firstName' => $first, 'lastName' => $last]])]);
+			Base::getDriver('apple')->getSNSUserInfo();
+			$this->same($expected, Base::getDriverAuthData('apple')->profile['user_name'], "{$first}/{$last}");
+		}
 	}
 
 	public function testStoredResponseIsUsedOnce(): void

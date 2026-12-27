@@ -524,6 +524,8 @@ class Connect extends Base
 				$args->birthday = $extend->birthday;
 				$args->gender = $extend->gender;
 				$args->age = $extend->age;
+				$args->phone_number = $extend->phone_number;
+				$args->user_name = $extend->user_name;
 
 				//TODO (BjRambo) :check again, why save to sessionData?
 				$_SESSION['sociallogin_access_data'] = $args;
@@ -533,7 +535,7 @@ class Connect extends Base
 			Context::setRequestMethod('POST');
 			Context::set('password', $password, true);
 			Context::set('nick_name', $nick_name, true);
-			Context::set('user_name', $serviceAccessData->profile['user_name'], true);
+			Context::set('user_name', $extend->user_name ?: $serviceAccessData->profile['user_name'], true);
 			Context::set('email_address', $email, true);
 
 			Context::set('homepage', $extend->homepage, true);

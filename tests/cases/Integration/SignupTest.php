@@ -68,6 +68,32 @@ class SignupTest extends TestCase
 		$this->same(0, Fixture::memberCount());
 	}
 
+	/** 네이버와 카카오의 실명은 회원의 이름에만 저장하고, 공개되는 닉네임과 SNS 이름에는 사용하지 않는다. */
+	public function testRealNameIsNotNickname(): void
+	{
+		foreach ([
+			['naver', 'https://nid.naver.com/oauth2.0/token', 'GET', 'https://openapi.naver.com/v1/nid/me', ['response' => ['id' => 'n-1', 'email' => 'n@test.invalid', 'name' => '홍길동', 'nickname' => '별명']]],
+			['kakao', 'https://kauth.kakao.com/oauth/token', 'POST', 'https://kapi.kakao.com/v2/user/me', ['id' => 1, 'kakao_account' => ['email' => 'k@test.invalid', 'is_email_valid' => true, 'is_email_verified' => true, 'name' => '홍길동', 'profile' => ['nickname' => '별명']]]],
+		] as [$service, $token_url, $method, $profile_url, $profile])
+		{
+			foreach ([[], ['homepage']] as $required)
+			{
+				Fixture::reset();
+				Fixture::memberConfig([], $required);
+				Fixture::startAuth($service);
+				MockHttp::on('POST', $token_url, ['access_token' => 'a', 'refresh_token' => 'r']);
+				MockHttp::on($method, $profile_url, $profile);
+				Fixture::call('Connect', 'procSocialloginCallback', ['service' => $service, 'code' => 'code-1', 'state' => 'state-1']);
+				if ($required)
+				{
+					$this->_signup(['nick_name' => $_SESSION['tmp_sociallogin_input_add_info']['nick_name'], 'homepage' => 'https://home.test']);
+				}
+				$member = Fixture::rows("SELECT * FROM member WHERE is_admin <> 'Y'")[0];
+				$this->same(['홍길동', '별명', '별명'], [$member->user_name, $member->nick_name, Fixture::rows('SELECT name FROM sociallogin')[0]->name], $service . json_encode($required));
+			}
+		}
+	}
+
 	/** 같은 이메일의 기존 계정에 자동으로 연결하면 SNS 이메일만으로 남의 계정에 들어갈 수 있다. */
 	public function testExistingEmailIsNotTakenOver(): void
 	{
@@ -223,6 +249,28 @@ class SignupTest extends TestCase
 			$this->same([], glob(\RX_BASEDIR . 'files/cache/tmp/*profile.tmp'), "{$label}: 임시 파일이 남으면 안 된다");
 			\MemberController::getInstance()->procMemberDeleteProfileImage(Session::getMemberSrl());
 		}
+	}
+
+	/** SNS에서 받은 값은 화면에 입력란이 없으므로, HTML을 고쳐 다른 값을 보내도 무시해야 한다. */
+	public function testSocialValuesCannotBeOverwritten(): void
+	{
+		Fixture::memberConfig([], ['homepage', 'blog', 'birthday']);
+		MockHttp::on('GET', 'https://img.test/a.png', MockHttp::response(200, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')));
+		$this->_startsSignup(['picture' => 'https://img.test/a.png']);
+		foreach (['user_name' => '홍길동', 'homepage' => 'https://sns.test', 'blog' => 'https://blog.test', 'birthday' => '19900102'] as $name => $value)
+		{
+			$_SESSION['sociallogin_access_data']->{$name} = $value;
+		}
+
+		$this->_signup([
+			'user_name' => '위조', 'email_address' => 'forged@test.invalid', 'homepage' => 'https://forged.test', 'blog' => 'https://forged.test',
+			'birthday' => '20200101', 'birthday_ui' => '2020-01-01', 'profile_image' => ['name' => 'a.png', 'tmp_name' => '/tmp/forged.png'],
+		]);
+		$member = Fixture::rows("SELECT * FROM member WHERE is_admin <> 'Y'")[0];
+		$this->same(['홍길동', 'sns@test.invalid', 'https://sns.test', 'https://blog.test', '19900102'], [$member->user_name, $member->email_address, $member->homepage, $member->blog, strval($member->birthday)]);
+		$this->ok(!\Context::get('profile_image'), '끼워 넣은 이미지를 회원 모듈에 전달하지 않는다');
+		$this->ok(!empty(\MemberModel::getProfileImage($member->member_srl)->file), 'SNS 프로필 이미지를 저장한다');
+		\MemberController::getInstance()->procMemberDeleteProfileImage($member->member_srl);
 	}
 
 	/** SNS 가입 정보가 세션에 남은 채 일반 회원가입을 이용해도 다른 주소의 메일 인증을 건너뛸 수 없어야 한다. */

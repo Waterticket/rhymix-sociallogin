@@ -1,0 +1,10 @@
+@charset "utf-8";
+
+/* SNS 가입 화면의 전화번호 안내 강조. 스킨의 도움말 색상보다 우선하며, modern 스킨에서는 다크 모드 색상을 따름 */
+[data-phone-code-message].is-warning {
+	padding: 10px 12px;
+	border-left: 3px solid var(--sl-danger, #c92a2a);
+	background: var(--sl-danger-bg, #fff0f0);
+	color: var(--sl-danger, #c92a2a) !important;
+	font-weight: bold;
+}

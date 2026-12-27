@@ -44,9 +44,9 @@ GitHub에서는 push와 pull request마다 `.github/workflows/test.yml`이 PHP 8
 | `Unit/OidcIdTokenTest` | 알고리즘·서명·발급자·대상·만료·nonce를 위조한 ID 토큰, 서명 키 교체 |
 | `Unit/OidcDriverTest` | 토큰 재사용, 다른 사용자의 UserInfo, 프로필 값 정리, 내부망 주소의 프로필 이미지 |
 | `Integration/InstallTest` | 설치와 업데이트가 데이터를 잃지 않는가, 오래된 기록만 정리하는가 |
-| `Integration/SignupTest` | 기존 회원의 이메일로 계정을 가로챌 수 없는가, 약관·필수 항목·캡챠를 건너뛸 수 없는가 |
+| `Integration/SignupTest` | 기존 회원의 이메일로 계정을 가로챌 수 없는가, 약관·필수 항목·캡챠를 건너뛸 수 없는가, 요청을 고쳐 SNS에서 받은 값을 바꿀 수 없는가 |
 | `Integration/EmailCodeTest` | 이메일 인증번호의 시도 횟수, 만료, 재발송 제한 |
-| `Integration/PhoneCodeTest` | 문자로 인증한 번호로만 가입되는가, 회원 설정이 꺼져 있으면 적용되지 않는가 |
+| `Integration/PhoneCodeTest` | 문자로 인증한 번호로만 가입되는가, 가입 시 전화번호 인증을 끄면 SNS에서 받은 번호를 인증된 것으로 처리하는가, 사용 중인 번호를 안내하는가, 회원 설정이 꺼져 있으면 적용되지 않는가 |
 | `Integration/LoginTest` | 다른 회원으로 로그인되지 않는가, 차단된 회원과 위조·재사용된 콜백을 거부하는가 |
 | `Integration/GoogleOneTapTest` | 위조·재사용된 One Tap 토큰을 거부하는가, 기존 연결·가입 절차와 저장된 토큰을 그대로 유지하는가 |
 | `Integration/AccountTest` | 본인 확인 없이 연결·탈퇴·비밀번호 변경을 할 수 없는가, 마지막 로그인 수단을 지우지 않는가 |

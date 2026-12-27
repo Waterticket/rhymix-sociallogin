@@ -184,7 +184,12 @@ class Apple extends Base
 		$name = [];
 		foreach (['firstName', 'lastName'] as $key)
 		{
-			$name[$key] = is_string($this->user['name'][$key] ?? null) ? $this->user['name'][$key] : '';
+			$name[$key] = is_string($this->user['name'][$key] ?? null) ? trim($this->user['name'][$key]) : '';
+		}
+		// 한글 이름은 성을 앞에 붙임
+		if (preg_match('/^[\p{Hangul} ]+$/u', implode('', $name)))
+		{
+			$name = [$name['lastName'] . $name['firstName']];
 		}
 		$userName = trim(implode(' ', $name)) ?: ($_SESSION['social_apple_name'][$id] ?? '');
 		if ($userName !== '')

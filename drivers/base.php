@@ -211,6 +211,8 @@ abstract class Base
 		$extend->birthday = '';
 		$extend->gender = '';
 		$extend->age = '';
+		$extend->phone_number = '';
+		$extend->user_name = '';
 
 		return $extend;
 	}

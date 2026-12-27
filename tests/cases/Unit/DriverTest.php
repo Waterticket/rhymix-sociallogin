@@ -207,6 +207,30 @@ class DriverTest extends TestCase
 		}
 	}
 
+	public function testKakaoNameGenderAge(): void
+	{
+		foreach ([
+			[['홍길동', lang('sociallogin.sns_gender_female'), '30대'], ['name' => '홍길동', 'gender' => 'female', 'age_range' => '30~39']],
+			[['', lang('sociallogin.sns_gender_male'), '10대'], ['gender' => 'male', 'age_range' => '15~19']],
+			[['', '', '90대'], ['age_range' => '90~']],
+			[['', '', ''], ['gender' => 'x', 'age_range' => '1~9']],
+			[['', '', ''], []],
+		] as [$expected, $account])
+		{
+			$this->_profile('kakao', ['id' => 1, 'kakao_account' => $account + ['profile' => ['nickname' => '별명']]]);
+			$extend = Base::getDriver('kakao')->getProfileExtend();
+			$this->same($expected, [$extend->user_name, $extend->gender, $extend->age], json_encode($account));
+			$this->same('별명', $this->_data('kakao')['user_name'], '실명을 닉네임으로 사용하지 않는다');
+		}
+	}
+
+	public function testKakaoPhoneNumber(): void
+	{
+		$this->_profile('kakao', ['id' => 1, 'kakao_account' => ['phone_number' => '+82 10-2345-6789', 'ci' => 'ci-1']]);
+		$this->same('+82 10-2345-6789', Base::getDriver('kakao')->getProfileExtend()->phone_number);
+		$this->ok(!isset($this->_data('kakao')['etc']['kakao_account']['ci']), '사용하지 않는 개인정보는 보관하지 않는다');
+	}
+
 	/** 카카오의 토큰 파기는 앱 연결까지 끊으므로, 일시적인 조회 실패로 파기하면 기존 회원이 피해를 본다. */
 	public function testKakaoTemporaryFailureKeepsConnection(): void
 	{
@@ -231,18 +255,18 @@ class DriverTest extends TestCase
 
 	public function testNaverNameAndExtraInfo(): void
 	{
-		foreach ([['닉네임', ['nickname' => '닉네임', 'name' => '홍길동']], ['홍길동', ['nickname' => '닉*', 'name' => '홍길동']], ['홍길동', ['name' => '홍길동']], ['닉*', ['nickname' => '닉*']]] as [$expected, $profile])
+		foreach ([['닉네임', ['nickname' => '닉네임', 'name' => '홍길동']], ['닉*', ['nickname' => '닉*', 'name' => '홍길동']], ['Naver User', ['name' => '홍길동']], ['닉*', ['nickname' => '닉*']]] as [$expected, $profile])
 		{
 			$this->_profile('naver', ['response' => ['id' => 'n'] + $profile]);
-			$this->same($expected, $this->_data('naver')['user_name'], json_encode($profile, JSON_UNESCAPED_UNICODE));
+			$this->same([$expected, $profile['name'] ?? ''], [$this->_data('naver')['user_name'], Base::getDriver('naver')->getProfileExtend()->user_name], json_encode($profile, JSON_UNESCAPED_UNICODE));
 		}
 
-		$this->_profile('naver', ['response' => ['id' => 'n', 'birthyear' => '1990', 'birthday' => '01-02', 'gender' => 'F', 'age' => '30-39', 'profile_image' => 'https://phinf.pstatic.net/a.jpg?type=s80', 'mobile' => '010-0000-0000']]);
+		$this->_profile('naver', ['response' => ['id' => 'n', 'birthyear' => '1990', 'birthday' => '01-02', 'gender' => 'F', 'age' => '30-39', 'profile_image' => 'https://phinf.pstatic.net/a.jpg?type=s80', 'mobile' => '010-2345-6789', 'mobile_e164' => '+821023456789']]);
 		$driver = Base::getDriver('naver');
 		$extend = $driver->getProfileExtend();
-		$this->same(['19900102', lang('sociallogin.sns_gender_female'), '30대'], [$extend->birthday, $extend->gender, $extend->age]);
+		$this->same(['19900102', lang('sociallogin.sns_gender_female'), '30대', '010-2345-6789'], [$extend->birthday, $extend->gender, $extend->age, $extend->phone_number]);
 		$this->same('https://phinf.pstatic.net/a.jpg', $driver->getProfileImage());
-		$this->ok(!isset($this->_data('naver')['etc']['mobile']), '사용하지 않는 개인정보는 보관하지 않는다');
+		$this->ok(!isset($this->_data('naver')['etc']['mobile_e164']), '사용하지 않는 개인정보는 보관하지 않는다');
 
 		$this->_profile('naver', ['response' => ['id' => 'n', 'birthday' => '01-02', 'gender' => 'U', 'age' => '-']]);
 		$this->same([], array_filter((array)Base::getDriver('naver')->getProfileExtend()), '출생연도가 없거나 알 수 없는 값은 입력하지 않는다');
