@@ -52,7 +52,7 @@ class Fixture
 		{
 			$oDB->rollback();
 		}
-		foreach (['sociallogin', 'sociallogin_user', 'sociallogin_log', 'member_auth_log', 'member_auth_mail', 'member_agreed'] as $table)
+		foreach (['sociallogin', 'sociallogin_user', 'sociallogin_log', 'member_auth_log', 'member_auth_mail', 'member_auth_sms', 'member_agreed'] as $table)
 		{
 			$oDB->query("DELETE FROM `{$table}`");
 		}
