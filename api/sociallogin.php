@@ -2,6 +2,8 @@
 
 namespace Rhymix\Modules\Sociallogin\Api;
 
+use Mobile;
+use Rhymix\Framework\Template;
 use Rhymix\Modules\Sociallogin\Base;
 use Rhymix\Modules\Sociallogin\Models\Config;
 
@@ -53,5 +55,29 @@ class SocialLogin
 			'login_url' => $sns->auth_url,
 			'icon_url' => $sns->icon_url,
 		], Config::getUseSNSList('login'))) : [];
+	}
+
+	/**
+	 * 기본 로그인 버튼의 HTML. 소셜 로그인을 표시할 수 없으면 빈 문자열
+	 *
+	 * 설정된 스킨의 _login_buttons 템플릿을 사용하고, 없으면 modern 스킨으로 대체
+	 *
+	 * @param string $type login 또는 signup (버튼 문구만 달라짐)
+	 */
+	public static function getButtons(string $type = 'login'): string
+	{
+		if (!self::isEnabled())
+		{
+			return '';
+		}
+
+		$config = Base::getConfig();
+		$template = new Template('modules/sociallogin/' . (Mobile::isFromMobilePhone() ? 'm.skins/' . $config->mskin : 'skins/' . $config->skin), '_login_buttons');
+		if (!$template->exists())
+		{
+			$template = new Template('modules/sociallogin/skins/modern', '_login_buttons');
+		}
+		$template->setVars(['sns_button_type' => $type]);
+		return $template->compile();
 	}
 }

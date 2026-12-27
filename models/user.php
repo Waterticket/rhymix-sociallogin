@@ -268,25 +268,12 @@ class User extends Base
 	}
 	
 	/**
-	 * 외부 레이아웃과 스킨에서 호출하는 소셜 로그인 버튼. 설정된 스킨의 _login_buttons 템플릿을 사용하고, 없으면 modern 스킨으로 대체
+	 * 이미 배포된 레이아웃과의 호환을 위해 남겨 둔 메소드
 	 *
-	 * @param string $type login 또는 signup (버튼 문구만 달라짐)
+	 * @deprecated SocialLogin::getButtons()를 사용할 것
 	 */
 	public static function getSocialloginButtons($type = 'login')
 	{
-		// SNS 로그인을 사용하지 않거나 선택한 서비스가 없으면 출력하지 않음
-		if (!SocialLogin::isEnabled())
-		{
-			return '';
-		}
-
-		$skin_path = \Mobile::isFromMobilePhone() ? 'm.skins/' . self::getConfig()->mskin : 'skins/' . self::getConfig()->skin;
-		$oTemplate = new \Rhymix\Framework\Template('modules/sociallogin/' . $skin_path, '_login_buttons');
-		if (!$oTemplate->exists())
-		{
-			$oTemplate = new \Rhymix\Framework\Template('modules/sociallogin/skins/modern', '_login_buttons');
-		}
-		$oTemplate->setVars(['sns_button_type' => $type]);
-		return $oTemplate->compile();
+		return SocialLogin::getButtons((string)$type);
 	}
 }

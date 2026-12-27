@@ -21,9 +21,9 @@ class SocialLoginTest extends TestCase
 		foreach ([['sns_login' => 'N'], ['sns_login' => null], ['sns_services' => []], ['sns_services' => ['facebook']]] as $config)
 		{
 			Fixture::config($config);
-			$this->same([false, false, '', [], ''], [
+			$this->same([false, false, '', [], '', ''], [
 				SocialLogin::isEnabled(), SocialLogin::isServiceEnabled('google'), SocialLogin::getLoginUrl('google'),
-				SocialLogin::getServices(), User::getSocialloginButtons(),
+				SocialLogin::getServices(), SocialLogin::getButtons(), User::getSocialloginButtons(),
 			], json_encode($config));
 		}
 	}
@@ -59,6 +59,20 @@ class SocialLoginTest extends TestCase
 			$this->same(['dispSocialloginConnectSns', $sns->service, 'login'], [$query['act'] ?? null, $query['service'] ?? null, $query['type'] ?? null]);
 		}
 		$this->same(6, count(SocialLogin::getServices()));
+	}
+
+	/** 이전 이름으로 호출하는 레이아웃에도 같은 버튼이 나와야 한다. */
+	public function testDeprecatedButtonsMethodStillWorks(): void
+	{
+		foreach (['default', 'modern'] as $skin)
+		{
+			Fixture::config(['skin' => $skin, 'mskin' => $skin, 'sns_services' => ['google', 'kakao']]);
+			$html = SocialLogin::getButtons();
+			$this->same(2, substr_count($html, 'rel="nofollow"'), "{$skin}: 켜진 서비스만 표시한다");
+			$this->ok($html !== SocialLogin::getButtons('signup'), "{$skin}: 가입용 문구로 바뀐다");
+			$this->same($html, User::getSocialloginButtons(), "{$skin}: 로그인 버튼");
+			$this->same(SocialLogin::getButtons('signup'), User::getSocialloginButtons('signup'), "{$skin}: 가입 버튼");
+		}
 	}
 
 	/** 레이아웃 제작자용 문서(layout.md)에서 안내하는 방법. {class}는 공개 클래스의 전체 이름 */

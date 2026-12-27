@@ -1,4 +1,4 @@
-{{-- 레이아웃 등 외부 템플릿의 로그인 폼에 출력하는 소셜 로그인 버튼. PHP에서는 Models\User::getSocialloginButtons()로 호출 --}}
+{{-- 레이아웃 등 외부 템플릿의 로그인 폼에 출력하는 소셜 로그인 버튼. PHP에서는 Api\SocialLogin::getButtons()로 호출 --}}
 @load('css/default.css')
 @php
 	\Rhymix\Modules\Sociallogin\Models\OidcProvider::loadStylesheet();
