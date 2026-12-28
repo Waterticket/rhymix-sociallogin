@@ -778,6 +778,12 @@ class Connect extends Base
 			return $return_output;
 		}
 
+		// 로그인한 회원이 SNS를 추가로 연결한 경우는 제외
+		if ($login)
+		{
+			ConfigModel::setLastLoginService($service);
+		}
+
 		return new BaseObject();
 	}
 
@@ -956,6 +962,7 @@ class Connect extends Base
 
 		// SNS 세션 등록
 		$_SESSION['sns_login'] = $sns_args->service;
+		ConfigModel::setLastLoginService($sns_args->service);
 
 		return executeQuery('sociallogin.updateMemberSns', self::_removeUnneededData($sns_args));
 	}

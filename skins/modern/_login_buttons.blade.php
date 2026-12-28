@@ -10,6 +10,9 @@
 		@foreach (\Rhymix\Modules\Sociallogin\Models\Config::getUseSNSList() as $sns)
 			<li>
 				<a href="{{ $sns->auth_url }}" class="sl-login sl-login-{{ $sns->name }}" rel="nofollow">
+					@if ($sns->is_last_login && !$is_signup)
+						<span class="sl-last-login">최근 로그인</span>
+					@endif
 					@include('_icon', ['service' => $sns->name])
 					<span>{{ $sns_labels[$sns->name] ?? $sns->title . ($is_signup ? ' 계정으로 가입' : ' 계정으로 로그인') }}</span>
 				</a>

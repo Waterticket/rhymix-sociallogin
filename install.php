@@ -14,6 +14,7 @@ class Install extends Base
 		array('member.procMemberInsert', 'before', 'Controllers\EventHandlers', 'triggerBeforeInsertMember'),
 		array('member.insertMember', 'after', 'Controllers\EventHandlers', 'triggerAfterInsertMember'),
 		array('member.deleteMember', 'after', 'Controllers\EventHandlers', 'triggerAfterDeleteMember'),
+		array('member.doLogin', 'after', 'Controllers\EventHandlers', 'triggerAfterLogin'),
 		array('member.getMemberMenu', 'after', 'Controllers\EventHandlers', 'triggerMemberMenu'),
 	);
 

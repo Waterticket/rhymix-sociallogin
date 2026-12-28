@@ -3,6 +3,7 @@
 namespace Rhymix\Modules\Sociallogin\Tests\Cases\Integration;
 
 use Rhymix\Framework\DB;
+use Rhymix\Modules\Sociallogin\Models\Config;
 use Rhymix\Modules\Sociallogin\Tests\Lib\Fixture;
 use Rhymix\Modules\Sociallogin\Tests\Lib\Idp;
 use Rhymix\Modules\Sociallogin\Tests\Lib\TestCase;
@@ -101,6 +102,65 @@ class HttpFlowTest extends TestCase
 		$again = [];
 		$this->_login($again);
 		$this->same([true, 1], [$this->_isLogged($again), Fixture::memberCount()], '다시 로그인하면 같은 회원이다');
+	}
+
+	/** 가입이나 로그인을 마친 경우에만 '최근 로그인'으로 표시할 서비스를 저장한다. */
+	public function testLastLoginCookie(): void
+	{
+		$last = fn(array $cookies) => $cookies[Config::LAST_SERVICE_COOKIE] ?? null;
+		$cookies = [];
+		$callback = $this->_authorize($cookies);
+		$this->same(null, $last($cookies), '인증을 시작하기만 한 경우');
+		WebServer::request($callback, $cookies);
+		$this->same('oidc', $last($cookies), '바로 가입');
+		$again = [];
+		$this->_login($again);
+		$this->same('oidc', $last($again), '기존 회원의 로그인');
+
+		// 쿠키가 남아 있는 상태에서 다시 로그인하면 지운 후 다시 저장한다
+		$browser = [Config::LAST_SERVICE_COOKIE => 'google'];
+		$this->_login($browser);
+		$this->same('oidc', $last($browser), '다른 서비스로 로그인한 적이 있는 브라우저');
+
+		$member_srl = Fixture::member();
+		foreach (['wrong' => 'oidc', Fixture::PASSWORD => 'deleted'] as $password => $expected)
+		{
+			$browser = [Config::LAST_SERVICE_COOKIE => 'oidc'];
+			$this->_get('dispMemberLoginForm', $browser);
+			WebServer::request(self::SITE, $browser, ['module' => 'member', 'act' => 'procMemberLogin', 'user_id' => "member{$member_srl}@test.invalid", 'password' => $password], ['Origin: http://localhost', 'Sec-Fetch-Site: same-origin']);
+			$this->same([$expected, $expected === 'deleted'], [$last($browser), $this->_isLogged($browser)], "비밀번호 로그인: {$password}");
+		}
+
+		// 기록을 끄면 저장하지 않고 남아 있는 쿠키를 지운다
+		$oidc = ['oidc_providers' => ['oidc' => Idp::provider(['issuer' => self::$_idp])]];
+		Fixture::config(['use_last_login' => 'N'] + $oidc);
+		foreach (['쿠키 없음' => [[], null], '쿠키 있음' => [[Config::LAST_SERVICE_COOKIE => 'oidc'], 'deleted']] as $label => [$browser, $expected])
+		{
+			$this->_login($browser);
+			$this->same([$expected, true], [$last($browser), $this->_isLogged($browser)], "기록을 끈 상태의 로그인: {$label}");
+		}
+		Fixture::config($oidc);
+
+		DB::getInstance()->query("UPDATE `member` SET denied = 'Y', status = 'DENIED' WHERE is_admin <> 'Y'");
+		\Rhymix\Framework\Cache::clearAll();
+		$denied = [];
+		$this->_login($denied);
+		$this->same(null, $last($denied), '차단된 회원');
+
+		// 추가 정보를 입력하는 가입은 다른 액션에서 끝난다
+		Fixture::memberConfig(['agreements' => Fixture::agreements()]);
+		$this->_user('user-2');
+		$cookies = [];
+		$this->_login($cookies);
+		$this->_post('procSocialloginMemberAgreement', $cookies, ['accept_agreement' => [1 => 'Y']]);
+		$this->same(null, $last($cookies), '가입을 마치기 전');
+		$this->_post('procSocialloginMemberSignup', $cookies, ['nick_name' => 'nick2']);
+		$this->same('oidc', $last($cookies), '추가 정보를 입력한 가입');
+
+		// 로그인한 회원의 본인 확인은 로그인이 아니다
+		unset($cookies[Config::LAST_SERVICE_COOKIE]);
+		WebServer::request($this->_authorize($cookies, 'recheck'), $cookies);
+		$this->same([true, null], [$this->_isLogged($cookies), $last($cookies)], '본인 확인');
 	}
 
 	public function testGoogleOneTapScreenAndRequests(): void

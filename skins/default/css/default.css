@@ -14,6 +14,11 @@
 	box-shadow: 0 1px 2px 0 grey;
 }
 
+.sociallogin_login li.has_last_login{padding-top:18px;}
+.sociallogin_login li.has_last_login .loginBtn{position:relative;}
+.sociallogin_login .last_login{position:absolute;top:-18px;right:8px;padding:0 8px;border-radius:10px;background:#3b63e6;color:#ffffff;font-size:11px;font-weight:bold;line-height:20px;white-space:nowrap;pointer-events:none;}
+.sociallogin_login .last_login::after{content:"";position:absolute;top:100%;left:50%;margin-left:-4px;border:4px solid transparent;border-top-color:#3b63e6;border-bottom:0;}
+
 .rechecked_sns_login{padding:0;margin:20px 0 0 0;list-style:none; overflow:hidden;}
 .rechecked_sns_login li{display:block;padding:0; margin-bottom:10px;}
 

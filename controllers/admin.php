@@ -718,6 +718,7 @@ class Admin extends Base
 			'use_for_phone_auth',
 			'verify_unverified_email',
 			'use_google_one_tap',
+			'use_last_login',
 			'store_token',
 			'privacy_policy_url',
 		);
@@ -734,6 +735,9 @@ class Admin extends Base
 
 		// 회원 모듈의 전화번호 문자 인증이 꺼져 있으면 켤 수 없음
 		$args->use_for_phone_auth = ($args->use_for_phone_auth ?? '') === 'Y' && ConfigModel::isPhoneVerificationAvailable() ? 'Y' : 'N';
+
+		// 기본값이 Y이므로 끈 상태를 N으로 저장
+		$args->use_last_login = ($args->use_last_login ?? '') === 'Y' ? 'Y' : 'N';
 
 		$config = self::getConfig();
 

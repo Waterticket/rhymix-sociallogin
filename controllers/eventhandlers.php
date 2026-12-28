@@ -152,6 +152,16 @@ class EventHandlers extends Base
 	}
 
 	/**
+	 * 비밀번호 등 다른 방법으로 로그인하면 '최근 로그인' 표시를 제거
+	 *
+	 * 소셜 로그인도 이 트리거를 거치지만, 로그인을 마친 후 쿠키를 다시 저장하므로 구분하지 않음
+	 */
+	public function triggerAfterLogin()
+	{
+		ConfigModel::removeLastLoginService();
+	}
+
+	/**
 	 * Trigger after deleting a member.
 	 */
 	public function triggerAfterDeleteMember($obj)

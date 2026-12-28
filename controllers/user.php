@@ -859,12 +859,17 @@ class User extends Base
 		}
 
 		$redirect_url = self::getAfterLoginUrl();
+		$service = $_SESSION['sociallogin_access_data']->service ?? '';
 		self::clearSession();
 
 		// 가입 완료 후 메세지 출력 (메일 인증 메세지)
 		if (isset($return_output))
 		{
 			return $return_output;
+		}
+		if ($service !== '')
+		{
+			ConfigModel::setLastLoginService($service);
 		}
 		$this->setMessage('가입이 완료되었습니다.');
 

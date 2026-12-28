@@ -521,6 +521,33 @@ body.color_scheme_dark .sl-modern {
 	font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', sans-serif;
 }
 
+// 최근에 로그인한 서비스의 버튼 위에 표시하는 말풍선
+.sl-modern .sl-last-login {
+	position: absolute;
+	top: -11px;
+	right: 12px;
+	padding: 0 8px;
+	border-radius: 10px;
+	background: var(--sl-accent);
+	color: var(--sl-on-primary);
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 20px;
+	white-space: nowrap;
+	pointer-events: none;
+
+	&::after {
+		content: '';
+		position: absolute;
+		top: 100%;
+		left: 50%;
+		margin-left: -4px;
+		border: 4px solid transparent;
+		border-top-color: var(--sl-accent);
+		border-bottom: 0;
+	}
+}
+
 // 외부 레이아웃의 로그인 폼에 포함된 경우 (_login_buttons.blade.php)
 .sl-modern.sl-embed {
 	margin-top: 1rem;

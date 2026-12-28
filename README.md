@@ -22,6 +22,7 @@ API 키 발급, 모듈 설정, 레이아웃에 로그인 버튼을 넣는 방법
 | `isServiceEnabled('kakao')` | 해당 서비스의 버튼을 표시해도 되는지 여부 |
 | `getLoginUrl('kakao')` | 로그인을 시작하는 주소 |
 | `getServices()` | 버튼을 표시할 서비스 목록 |
+| `getLastLoginService()` | 이 브라우저에서 마지막으로 로그인한 서비스. 없으면 빈 문자열 |
 | `getButtons()` | 모듈 스킨으로 만든 기본 버튼의 HTML |
 
 사용 예제는 [레이아웃에 소셜 로그인 넣기](https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/design/layout.md)에 있습니다.

@@ -21,6 +21,7 @@
 					<h3>{{ $lang->setting_login }}</h3>
 					@include('_switch_field', ['name' => 'sns_login', 'title' => $lang->use_sns_login, 'description' => $lang->about_sns_login, 'value' => $config->sns_login ?? ''])
 					@include('_switch_field', ['name' => 'sns_keep_signed', 'title' => $lang->use_sns_keep_signed, 'description' => $lang->about_sns_keep_signed, 'value' => $config->sns_keep_signed ?? ''])
+					@include('_switch_field', ['name' => 'use_last_login', 'title' => $lang->use_last_login, 'description' => $lang->about_use_last_login, 'value' => $config->use_last_login])
 					@include('_switch_field', ['name' => 'use_google_one_tap', 'title' => $lang->use_google_one_tap, 'description' => $lang->about_use_google_one_tap . ($is_google_enabled ? '' : '<br /><strong>' . ($config->use_google_one_tap === 'Y' ? $lang->msg_google_one_tap_suspended : $lang->msg_google_one_tap_disabled) . '</strong>'), 'value' => $config->use_google_one_tap, 'disabled' => !$is_google_enabled && $config->use_google_one_tap !== 'Y'])
 				</section>
 

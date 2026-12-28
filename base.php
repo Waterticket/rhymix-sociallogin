@@ -61,6 +61,8 @@ class Base extends \ModuleObject
 			$config->privacy_policy_url = $config->privacy_policy_url ?? '';
 			$config->verify_unverified_email = ($config->verify_unverified_email ?? '') === 'Y' ? 'Y' : 'N';
 			$config->use_google_one_tap = ($config->use_google_one_tap ?? '') === 'Y' ? 'Y' : 'N';
+			// 이 설정이 없던 버전에서 업데이트한 사이트를 포함해, 관리자가 끄지 않았으면 사용
+			$config->use_last_login = ($config->use_last_login ?? '') === 'N' ? 'N' : 'Y';
 
 			self::$config = $config;
 		}

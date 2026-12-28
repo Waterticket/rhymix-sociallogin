@@ -160,6 +160,19 @@ class AdminTest extends TestCase
 		$this->same(['google-secret', Fixture::CONFIG['sns_services']], [Fixture::savedConfig()->google_client_secret, Fixture::savedConfig()->sns_services], '서비스 설정은 유지한다');
 	}
 
+	/** 기본값이 켜짐이므로, 꺼진 스위치가 요청에 없어도 꺼진 상태로 저장되어야 한다. */
+	public function testLastLoginSetting(): void
+	{
+		$this->same('Y', Base::getConfig()->use_last_login, '기본값');
+		foreach (['N' => [], 'Y' => ['use_last_login' => 'Y']] as $expected => $vars)
+		{
+			$this->_call('procSocialloginAdminSetting', ['sns_login' => 'Y'] + $vars);
+			$this->same($expected, Fixture::savedConfig()->use_last_login);
+			Fixture::newRequest();
+			$this->same($expected, Base::getConfig()->use_last_login);
+		}
+	}
+
 	/** Google 서비스를 꺼도 One Tap 설정은 유지되지만, 한 번 끄면 Google을 켜기 전까지 다시 켤 수 없다. */
 	public function testGoogleOneTapNeedsGoogle(): void
 	{

@@ -2,10 +2,17 @@
 
 namespace Rhymix\Modules\Sociallogin\Models;
 
+use Rhymix\Framework\Cookie;
 use Rhymix\Modules\Sociallogin\Base;
 
 class Config extends Base
 {
+	/**
+	 * 이 브라우저에서 마지막으로 로그인한 서비스를 저장하는 쿠키와 유지 기간 (일). 버튼에 표시하는 용도로만 사용
+	 */
+	public const LAST_SERVICE_COOKIE = 'sociallogin_last_service';
+	public const LAST_SERVICE_LIFETIME = 365;
+
 	/**
 	 * 소셜로그인을 사용하는지 검사
 	 * @return bool
@@ -71,6 +78,36 @@ class Config extends Base
 		return $config->use_google_one_tap === 'Y' && ($config->sns_login ?? '') === 'Y' && in_array('google', $config->sns_services, true) && !empty($config->google_client_id);
 	}
 
+	/**
+	 * 쿠키에 저장된 최근 로그인 서비스. 기록하지 않도록 설정했으면 쿠키가 남아 있어도 빈 문자열
+	 */
+	public static function getLastLoginService(): string
+	{
+		return self::getConfig()->use_last_login === 'Y' ? Cookie::get(self::LAST_SERVICE_COOKIE) ?? '' : '';
+	}
+
+	/**
+	 * 로그인 버튼에 '최근 로그인'을 표시할 수 있도록 로그인에 성공한 서비스를 쿠키에 저장. 기록하지 않도록 설정했으면 남아 있는 쿠키를 삭제
+	 */
+	public static function setLastLoginService(string $service): void
+	{
+		if (self::getConfig()->use_last_login !== 'Y')
+		{
+			self::removeLastLoginService();
+			return;
+		}
+
+		Cookie::set(self::LAST_SERVICE_COOKIE, $service, ['expires' => self::LAST_SERVICE_LIFETIME, 'httponly' => true]);
+	}
+
+	public static function removeLastLoginService(): void
+	{
+		if (Cookie::get(self::LAST_SERVICE_COOKIE) !== null)
+		{
+			Cookie::remove(self::LAST_SERVICE_COOKIE, ['httponly' => true]);
+		}
+	}
+
 	public static function getUseSNSList($type = 'login')
 	{
 		$config = self::getConfig();
@@ -88,6 +125,7 @@ class Config extends Base
 			$sns_auth_list[$sns_name]->bg_color = $display->bg_color ?? '';
 			$sns_auth_list[$sns_name]->text_color = $display->text_color ?? '';
 			$sns_auth_list[$sns_name]->is_oidc = $display !== null;
+			$sns_auth_list[$sns_name]->is_last_login = self::getLastLoginService() === $sns_name;
 		}
 		
 		return $sns_auth_list;

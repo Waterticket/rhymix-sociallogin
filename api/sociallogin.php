@@ -58,6 +58,17 @@ class SocialLogin
 	}
 
 	/**
+	 * 이 브라우저에서 마지막으로 로그인한 서비스. 기록이 없거나, 기록하지 않도록 설정했거나, 비밀번호로 로그인했거나, 지금 사용할 수 없는 서비스면 빈 문자열
+	 *
+	 * 방문자가 바꿀 수 있는 쿠키 값이므로 화면 표시에만 사용할 것
+	 */
+	public static function getLastLoginService(): string
+	{
+		$service = Config::getLastLoginService();
+		return self::isServiceEnabled($service) ? $service : '';
+	}
+
+	/**
 	 * 기본 로그인 버튼의 HTML. 소셜 로그인을 표시할 수 없으면 빈 문자열
 	 *
 	 * 설정된 스킨의 _login_buttons 템플릿을 사용하고, 없으면 modern 스킨으로 대체

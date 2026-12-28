@@ -5,6 +5,7 @@ namespace Rhymix\Modules\Sociallogin\Tests\Cases\Unit;
 use Rhymix\Framework\Storage;
 use Rhymix\Framework\Template;
 use Rhymix\Modules\Sociallogin\Api\SocialLogin;
+use Rhymix\Modules\Sociallogin\Models\Config;
 use Rhymix\Modules\Sociallogin\Models\User;
 use Rhymix\Modules\Sociallogin\Tests\Lib\Fixture;
 use Rhymix\Modules\Sociallogin\Tests\Lib\Idp;
@@ -73,6 +74,34 @@ class SocialLoginTest extends TestCase
 			$this->ok($html !== SocialLogin::getButtons('signup'), "{$skin}: 가입용 문구로 바뀐다");
 			$this->same($html, User::getSocialloginButtons(), "{$skin}: 로그인 버튼");
 			$this->same(SocialLogin::getButtons('signup'), User::getSocialloginButtons('signup'), "{$skin}: 가입 버튼");
+		}
+	}
+
+	/** 쿠키는 방문자가 바꿀 수 있으므로 사용 중인 서비스와 일치할 때만 표시한다. */
+	public function testLastLoginLabel(): void
+	{
+		foreach (['modern' => 'class="sl-last-login"', 'default' => 'class="last_login"'] as $skin => $label)
+		{
+			Fixture::config(['skin' => $skin, 'mskin' => $skin, 'sns_services' => ['google', 'kakao']]);
+			foreach (['kakao' => 1, 'naver' => 0, '' => 0, '"><script>' => 0] as $service => $expected)
+			{
+				$_COOKIE[Config::LAST_SERVICE_COOKIE] = $service;
+				$this->same($expected ? $service : '', SocialLogin::getLastLoginService(), "{$skin}: 공개 메소드, 쿠키 값 '{$service}'");
+				$html = SocialLogin::getButtons();
+				$this->same($expected, substr_count($html, $label), "{$skin}: 쿠키 값 '{$service}'");
+				$this->ok(!str_contains($html, '"><script>'), "{$skin}: 쿠키 값을 출력하지 않는다");
+				$this->same(0, substr_count(SocialLogin::getButtons('signup'), $label), "{$skin}: 가입 버튼에는 표시하지 않는다");
+			}
+			$_COOKIE[Config::LAST_SERVICE_COOKIE] = 'kakao';
+			$this->ok(preg_match('~service=kakao[^>]*>\s*<span ' . $label . '~', SocialLogin::getButtons()) === 1, "{$skin}: 해당 서비스의 버튼에 표시한다");
+			Fixture::config(['sns_login' => 'N']);
+			$this->same('', SocialLogin::getLastLoginService(), '소셜 로그인을 끈 경우');
+			Fixture::config(['skin' => $skin, 'mskin' => $skin, 'use_last_login' => 'N']);
+			$this->same(['', 0], [SocialLogin::getLastLoginService(), substr_count(SocialLogin::getButtons(), $label)], "{$skin}: 기록을 끄면 쿠키가 남아 있어도 바로 숨긴다");
+			Fixture::config(['skin' => $skin, 'mskin' => $skin, 'sns_services' => ['google', 'kakao']]);
+			unset($_COOKIE[Config::LAST_SERVICE_COOKIE]);
+			$this->same('', SocialLogin::getLastLoginService(), '쿠키가 없는 경우');
+			$this->ok(!str_contains(SocialLogin::getButtons(), $label), "{$skin}: 쿠키가 없으면 표시하지 않는다");
 		}
 	}
 
