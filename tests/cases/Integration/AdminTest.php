@@ -301,6 +301,12 @@ class AdminTest extends TestCase
 		Fixture::loginAdmin();
 		$this->_call('dispSocialloginAdminSnsList', ['search_target' => 'nick_name', 'search_keyword' => '검색']);
 		$this->same(1, count(\Context::get('sns_list')));
+		$this->same(['google'], \Context::get('service_list'));
+		foreach ([[$member_srl, 'google', 1], [$member_srl, 'naver', 0], [$member_srl + 1, '', 0], ['abc', '', 0], ['', 'google', 1]] as [$keyword, $service, $count])
+		{
+			$this->_call('dispSocialloginAdminSnsList', ['search_target' => 'member_srl', 'search_keyword' => $keyword, 'service' => $service]);
+			$this->same($count, count(\Context::get('sns_list') ?: []), "회원번호 '$keyword', 서비스 '$service'");
+		}
 		$this->_call('dispSocialloginAdminLogRecord', ['search_category' => 'login']);
 		$this->same(1, count(\Context::get('log_record_list')));
 

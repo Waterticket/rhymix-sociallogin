@@ -184,19 +184,16 @@ class Admin extends Base
 
 	function dispSocialloginAdminSnsList()
 	{
-		$search_option = array('nick_name', getModel('module')->getModuleConfig('member')->identifier);
+		$search_option = array('nick_name', getModel('module')->getModuleConfig('member')->identifier, 'member_srl');
 		Context::set('search_option', $search_option);
+		// 삭제한 서비스도 연결이 남아 있으면 조회할 수 있도록 실제 연결된 서비스를 표시
+		Context::set('service_list', array_column(executeQueryArray('sociallogin.getServiceMemberCounts')->data ?: [], 'service'));
 
 		$args = new \stdClass;
 
 		if (($search_target = trim(strval(Context::get('search_target')))) && in_array($search_target, $search_option))
 		{
 			$args->$search_target = str_replace(' ', '%', trim(strval(Context::get('search_keyword'))));
-		}
-
-		if(Context::get('member_srl'))
-		{
-			$args->member_srl = Context::get('member_srl');
 		}
 
 		if(Context::get('service'))

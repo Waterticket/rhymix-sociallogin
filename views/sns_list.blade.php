@@ -5,14 +5,20 @@
 		<form action="./" method="get" class="sla-search" no-error-return-url="true">
 			<input type="hidden" name="module" value="admin" />
 			<input type="hidden" name="act" value="{{ $act }}" />
+			<select name="service" class="sla-input" aria-label="{{ $lang->sns_service }}">
+				<option value="">{{ $lang->sns_service }}</option>
+				@foreach ($service_list as $val)
+					<option value="{{ $val }}" @selected(($service ?? '') === $val)>{{ \Rhymix\Modules\Sociallogin\Base::getServiceName($val) }}</option>
+				@endforeach
+			</select>
 			<select name="search_target" class="sla-input" aria-label="{{ $lang->search_target }}">
 				@foreach ($search_option as $val)
-					<option value="{{ $val }}" @selected(($search_target ?? '') === $val)>{{ lang($val) }}</option>
+					<option value="{{ $val }}" @selected(($search_target ?? '') === $val)>{{-- member_srl은 다른 모듈의 언어 키와 겹치므로 전용 키를 사용 --}}{{ lang($val === 'member_srl' ? 'sns_member_srl' : $val) }}</option>
 				@endforeach
 			</select>
 			<input type="search" name="search_keyword" class="sla-input" value="{{ $search_keyword }}" aria-label="{{ $lang->cmd_search }}" />
 			<button class="sla-btn is-primary" type="submit">{{ $lang->cmd_search }}</button>
-			@if (!empty($search_keyword) || !empty($member_srl) || !empty($service))
+			@if (!empty($service) || !empty($search_keyword))
 				<a class="sla-btn is-text" href="@url(['module' => 'admin', 'act' => $act])">{{ $lang->cmd_cancel }}</a>
 			@endif
 		</form>
@@ -34,7 +40,7 @@
 				@forelse ($sns_list ?: [] as $no => $val)
 					<tr>
 						<td>{{ $no }}</td>
-						<td><a href="@url(['module' => 'admin', 'act' => 'dispSocialloginAdminSnsList', 'member_srl' => $val->member_srl])">{{ $val->nick_name }}</a></td>
+						<td><a href="@url(['module' => 'admin', 'act' => 'dispSocialloginAdminSnsList', 'search_target' => 'member_srl', 'search_keyword' => $val->member_srl])">{{ $val->nick_name }}</a></td>
 						<td><a href="@url(['module' => 'admin', 'act' => 'dispSocialloginAdminSnsList', 'service' => $val->service])">{{ \Rhymix\Modules\Sociallogin\Base::getServiceName($val->service) }}</a></td>
 						<td class="is-wide">
 							@if (preg_match('!^https?://!i', $val->profile_url ?? ''))

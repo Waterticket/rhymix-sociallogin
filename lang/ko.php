@@ -54,6 +54,7 @@ $lang->show_sns_profile = 'SNS 프로필 메뉴 표시';
 $lang->profile = '프로필';
 $lang->profile_name = 'SNS 프로필 닉네임';
 $lang->sns_service = '서비스';
+$lang->sns_member_srl = '회원번호';
 $lang->about_sns_profile = '회원 닉네임을 누르면 나오는 팝업 메뉴에 SNS 프로필을 표시합니다. 해당 회원의 SNS 계정 연동 현황을 다른 유저가 볼 수 있습니다.';
 $lang->about_sns_manage = '회원이 SNS 계정을 직접 연결하거나 해제할 수 있도록 회원 메뉴에 SNS 관리를 표시합니다. 끄면 SNS 관리 화면에 접속할 수 없습니다.';
 $lang->register = '등록';

@@ -325,6 +325,10 @@ class HttpFlowTest extends TestCase
 		$this->ok(!str_contains($this->_get('dispSocialloginAdminSnsList', $cookies, ['module' => 'admin'])->body, '메일 전달 꺼짐'), '메일 전달이 켜진 회원');
 		DB::getInstance()->query("UPDATE `sociallogin` SET email_forwarding = 'N' WHERE service_id = 'admin-sns'");
 		$this->ok(str_contains($this->_get('dispSocialloginAdminSnsList', $cookies, ['module' => 'admin'])->body, '메일 전달 꺼짐'), '메일 전달이 꺼진 회원');
+
+		// 목록의 회원과 서비스를 눌러 조회하면 검색창에도 조건이 표시되어야 한다
+		$body = $this->_get('dispSocialloginAdminSnsList', $cookies, ['module' => 'admin', 'service' => 'oidc', 'search_target' => 'member_srl', 'search_keyword' => '4321'])->body;
+		$this->ok(preg_match('!<option value="oidc"[^>]*selected!', $body) && preg_match('!<option value="member_srl"[^>]*selected[^>]*>회원번호<!', $body) && preg_match('!name="search_keyword"[^>]*value="4321"!', $body), '검색 조건을 검색창에 표시한다');
 		$body = $this->_get('dispSocialloginAdminServiceForm', $cookies, ['module' => 'admin', 'service' => 'apple'])->body;
 		$this->ok(str_contains($body, 'name="app_id"') && str_contains($body, 'procSocialloginAppleNotification'), 'Apple 알림 주소와 App ID 입력란');
 		$response = $this->_get('dispSocialloginAdminServiceForm', $cookies, ['module' => 'admin', 'service' => 'oidc']);

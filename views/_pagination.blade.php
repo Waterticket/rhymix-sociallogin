@@ -11,7 +11,7 @@
 		@endif
 		@if ($total_page > $page_navigation->page_count)
 			<form action="./" method="get" no-error-return-url="true">
-				@foreach (['module' => 'admin', 'act' => $act, 'search_category' => $search_category ?? '', 'search_target' => $search_target ?? '', 'search_keyword' => $search_keyword ?? '', 'member_srl' => $member_srl ?? '', 'service' => $service ?? ''] as $key => $val)
+				@foreach (['module' => 'admin', 'act' => $act, 'search_category' => $search_category ?? '', 'search_target' => $search_target ?? '', 'search_keyword' => $search_keyword ?? '', 'service' => $service ?? ''] as $key => $val)
 					@if ($val)
 						<input type="hidden" name="{{ $key }}" value="{{ $val }}" />
 					@endif
