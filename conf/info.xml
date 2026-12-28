@@ -2,7 +2,7 @@
 <module version="0.2">
 	<title xml:lang="ko">소셜 로그인</title>
 	<description xml:lang="ko">SNS 로그인과 연동을 지원하는 모듈입니다.</description>
-	<version>2.1.0</version>
+	<version>2.1.1</version>
 	<date>2026-12-28</date>
 	<category>service</category>
 	<author email_address="conorycom@gmail.com" link="https://xe.conory.com">
