@@ -2,6 +2,7 @@
 
 <div class="sl-admin">
 	@include('_apple_file_notice')
+	@include('_setup_guide')
 
 	{{-- 저장에 실패해 코어가 입력값을 복원한 경우에는 처음부터 저장되지 않은 상태로 표시 --}}
 	<form action="./" method="post" data-unsaved="{{ empty($INPUT_ERROR) ? 'N' : 'Y' }}">

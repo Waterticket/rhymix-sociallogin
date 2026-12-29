@@ -23,6 +23,13 @@ class Service extends Base
 	public const MANUAL_INDEX_URL = 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/README.md';
 
 	/**
+	 * 설치 가이드에서 안내하는 매뉴얼 주소 (서비스 연결, 모듈 설정, 레이아웃에 버튼 추가)
+	 */
+	public const MANUAL_SERVICES_URL = 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/services/README.md';
+	public const MANUAL_SETTINGS_URL = 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/settings.md';
+	public const MANUAL_LAYOUT_URL = 'https://github.com/Waterticket/rhymix-sociallogin-docs/blob/main/design/layout.md';
+
+	/**
 	 * 추가 화면에 표시할 등록 매뉴얼 주소. 비어 있으면 매뉴얼 버튼을 표시하지 않음
 	 */
 	public const MANUAL_URLS = [
@@ -72,6 +79,11 @@ class Service extends Base
 			'file_key' => ['label' => 'File key (Key ID)', 'step' => 'file'],
 		],
 	];
+
+	/**
+	 * 설치 가이드에서 자동으로 확인할 수 없어 관리자가 직접 완료로 표시하는 단계
+	 */
+	public const SETUP_GUIDE_MANUAL_STEPS = ['test', 'buttons'];
 
 	/**
 	 * OpenID Connect의 입력 단계
@@ -127,6 +139,56 @@ class Service extends Base
 			];
 		}
 		return $list;
+	}
+
+	/**
+	 * 설치 가이드에서 관리자가 완료로 표시한 단계
+	 */
+	public static function getDoneSetupSteps(): array
+	{
+		$steps = self::getConfig()->setup_guide_done_steps ?? null;
+		return is_array($steps) ? array_values(array_intersect(self::SETUP_GUIDE_MANUAL_STEPS, $steps)) : [];
+	}
+
+	/**
+	 * 관리자 화면에 표시할 설치 가이드의 진행 상태
+	 *
+	 * @param ?array $list 이미 조회한 getList()의 결과가 있으면 다시 조회하지 않도록 전달
+	 */
+	public static function getSetupGuide(?array $list = null): object
+	{
+		$config = self::getConfig();
+		$list ??= self::getList();
+		$configured = array_filter($list, fn($item) => $item->is_configured);
+		$is_sns_login_enabled = ($config->sns_login ?? '') === 'Y';
+		$is_test_done = in_array('test', self::getDoneSetupSteps(), true);
+		$is_buttons_done = in_array('buttons', self::getDoneSetupSteps(), true);
+
+		return (object)[
+			'has_configured_service' => $configured !== [],
+			'has_enabled_service' => in_array(true, array_column($list, 'is_enabled'), true),
+			'is_sns_login_enabled' => $is_sns_login_enabled,
+			'is_test_done' => $is_test_done,
+			'is_buttons_done' => $is_buttons_done,
+			'is_sns_manage_enabled' => ($config->sns_manage ?? '') === 'Y',
+			'auto_delete_days' => intval($config->delete_auto_log_record),
+			'default_step' => match (true)
+			{
+				!$configured => 'register',
+				!$is_test_done => 'test',
+				!$is_buttons_done => 'buttons',
+				default => 'launch',
+			},
+			// 관리자가 직접 숨기거나 펼친 적이 없으면, 이미 회원이 이용하고 있는 사이트에서만 숨김. 키가 없는 서비스는 켜져 있어도 로그인할 수 없으므로 제외
+			'is_hidden' => match ($config->hide_setup_guide ?? '')
+			{
+				'Y' => true,
+				'N' => false,
+				default => $is_sns_login_enabled && array_filter($configured, fn($item) => $item->is_enabled) && array_sum(array_column($list, 'member_count')) > 0,
+			},
+			// 관리자가 복사해 시크릿 창에서 열 수 있도록 전체 주소를 사용
+			'login_url' => getNotEncodedFullUrl('', 'mid', self::getMemberMid(), 'act', 'dispMemberLoginForm'),
+		];
 	}
 
 	/**

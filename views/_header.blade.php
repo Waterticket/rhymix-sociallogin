@@ -19,11 +19,26 @@
 </div>
 <p class="x_alert x_alert-info x_hide" id="aboutModule">{{ $lang->about_sociallogin }}</p>
 
-<nav class="sla-tabs" aria-label="{{ $lang->sociallogin }}">
-	@foreach ($sl_tabs as $label => $acts)
-		<a href="@url(['module' => 'admin', 'act' => $acts[0]])" @if (in_array($act, $acts, true)) class="is-active" aria-current="page" @endif>{{ $lang->{$label} }}</a>
-	@endforeach
-</nav>
+<div class="sla-tabs">
+	<nav aria-label="{{ $lang->sociallogin }}">
+		@foreach ($sl_tabs as $label => $acts)
+			<a href="@url(['module' => 'admin', 'act' => $acts[0]])" @if (in_array($act, $acts, true)) class="is-active" aria-current="page" @endif>{{ $lang->{$label} }}</a>
+		@endforeach
+	</nav>
+	<div class="sla-tab-tools" data-tab-tools>
+		{{-- 숨긴 설치 가이드를 다시 표시 --}}
+		@if (isset($setup_guide))
+			<form action="./" method="post" class="sla-guide-reopen" data-guide-toggle="N" @if (!$setup_guide->is_hidden) hidden @endif>
+				<input type="hidden" name="module" value="sociallogin" />
+				<input type="hidden" name="act" value="procSocialloginAdminToggleSetupGuide" />
+				<input type="hidden" name="return_act" value="{{ $act }}" />
+				<input type="hidden" name="hide" value="N" />
+				<button type="submit">{{ $lang->setup_guide_tab }}</button>
+			</form>
+		@endif
+		<a href="{{ \Rhymix\Modules\Sociallogin\Models\Service::MANUAL_INDEX_URL }}" target="_blank" rel="noopener noreferrer">{{ $lang->cmd_manual }}</a>
+	</div>
+</div>
 
 @if (!empty($XE_VALIDATOR_MESSAGE))
 	<div class="message {{ $XE_VALIDATOR_MESSAGE_TYPE }}" role="status">

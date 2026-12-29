@@ -2,6 +2,7 @@
 
 <div class="sl-admin">
 	@include('_apple_file_notice')
+	@include('_setup_guide')
 
 	<div class="sla-title">
 		<div>
@@ -41,7 +42,7 @@
 					</label>
 					<div class="sla-service-actions">
 						@if ($item->is_configured)
-							<a href="@url(['module' => 'admin', 'act' => 'dispSocialloginAdminServiceTest', 'service' => $key])" class="sla-btn" aria-label="{{ $item->title }} {{ $lang->service_step_test }}">{{ $lang->cmd_test }}</a>
+							<a href="@url(['module' => 'admin', 'act' => 'dispSocialloginAdminServiceTest', 'service' => $key])" class="sla-btn" data-service-test aria-label="{{ $item->title }} {{ $lang->service_step_test }}">{{ $lang->cmd_test }}</a>
 						@endif
 						<a href="@url(['module' => 'admin', 'act' => 'dispSocialloginAdminServiceForm', 'service' => $key])" class="sla-btn" aria-label="{{ $item->title }} {{ $lang->cmd_modify }}">{{ $lang->cmd_modify }}</a>
 						<form action="./" method="post" data-confirm="{{ sprintf($lang->confirm_delete_service, $item->title) }}{{ $item->member_count ? "\n" . sprintf($lang->confirm_delete_service_members, number_format($item->member_count)) : '' }}">

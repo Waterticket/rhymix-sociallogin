@@ -68,6 +68,8 @@
 		<action name="procSocialloginAdminMoveAppleFile" class="Controllers\Admin" />
 		<action name="procSocialloginAdminOidcDiscover" class="Controllers\Admin" />
 		<action name="procSocialloginAdminSetting" class="Controllers\Admin" />
+		<action name="procSocialloginAdminToggleSetupGuide" class="Controllers\Admin" />
+		<action name="procSocialloginAdminCompleteSetupStep" class="Controllers\Admin" />
 		<action name="procSocialloginAdminDeleteUnneededData" class="Controllers\Admin" />
 		<action name="procSocialloginAdminDeleteLogRecord" class="Controllers\Admin" />
 		<action name="procSocialloginAdminMigration" class="Controllers\Admin" />

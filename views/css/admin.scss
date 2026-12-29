@@ -26,6 +26,55 @@
 	overflow-x: auto;
 	border-bottom: 1px solid var(--sla-border);
 
+	[hidden] {
+		display: none !important;
+	}
+
+	nav {
+		display: flex;
+		flex: none;
+		gap: 24px;
+	}
+
+	// 설치 안내와 사용 설명서. 탭보다 눈에 띄지 않게 오른쪽 끝에 배치
+	.sla-tab-tools {
+		display: flex;
+		flex: none;
+		gap: 16px;
+		margin-left: auto;
+		// 사용 설명서 위치를 안내할 때 테두리가 화면 위로 잘리지 않게 함
+		scroll-margin-top: 12px;
+
+		button,
+		a {
+			margin: 0;
+			padding: 10px 0;
+			border: 0;
+			border-bottom: 2px solid transparent;
+			background: none;
+			color: var(--sla-muted);
+			font-size: 13px;
+			font-weight: 500;
+			line-height: 22px;
+			white-space: nowrap;
+			cursor: pointer;
+
+			&:hover {
+				color: var(--sla-primary);
+			}
+
+			&:focus-visible {
+				outline: 2px solid var(--sla-primary);
+				outline-offset: -2px;
+			}
+		}
+	}
+
+	.sla-guide-reopen {
+		flex: none;
+		margin: 0;
+	}
+
 	a {
 		flex: none;
 		padding: 10px 0;
@@ -50,6 +99,16 @@
 			color: var(--sla-primary);
 			font-weight: 700;
 		}
+	}
+}
+
+@keyframes sla-pulse {
+	from {
+		box-shadow: 0 0 0 0 rgba(67, 97, 238, 0.38);
+	}
+
+	70%, to {
+		box-shadow: 0 0 0 6px rgba(67, 97, 238, 0);
 	}
 }
 
@@ -571,6 +630,11 @@
 			background: var(--sla-soft);
 			color: var(--sla-muted);
 		}
+
+		&.is-success {
+			background: var(--sla-success-soft);
+			color: var(--sla-success);
+		}
 	}
 
 	// 서비스 로고 (배경색과 비율은 각 업체의 규격)
@@ -773,6 +837,293 @@
 	a.sla-choice:hover {
 		border-color: var(--sla-primary);
 		background: var(--sla-primary-soft);
+	}
+
+	// 설치 가이드
+	.sla-guide-head {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 16px;
+
+		h2:focus {
+			outline: none;
+		}
+
+		p {
+			color: var(--sla-muted);
+		}
+	}
+
+	.sla-guide-actions {
+		display: flex;
+		flex: none;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.sla-guide-steps {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 8px;
+		margin: 20px 0;
+
+		button {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			width: 100%;
+			height: 100%;
+			min-height: 46px;
+			margin: 0;
+			padding: 10px 12px;
+			border: 1px solid var(--sla-border);
+			border-radius: 8px;
+			background: #fff;
+			color: var(--sla-muted);
+			font-size: 14px;
+			font-weight: 600;
+			line-height: 1.4;
+			text-align: left;
+			cursor: pointer;
+			transition: background-color 0.15s;
+
+			&:hover {
+				background: var(--sla-soft);
+			}
+
+			&.is-done .sla-step-no {
+				background: var(--sla-success-soft);
+				color: var(--sla-success);
+			}
+
+			&[aria-selected="true"] {
+				border-color: var(--sla-primary);
+				background: var(--sla-primary-soft);
+				color: var(--sla-text);
+
+				&:not(.is-done) .sla-step-no {
+					background: var(--sla-primary);
+					color: #fff;
+				}
+			}
+		}
+	}
+
+	// 가이드의 테스트 단계를 보는 동안 강조하는 서비스 목록의 테스트 버튼
+	&.is-guide-test .sla-btn[data-service-test] {
+		border-color: var(--sla-primary);
+		background: var(--sla-primary-soft);
+		color: var(--sla-primary-dark);
+		animation: sla-pulse 1.8s ease-out infinite;
+
+		&:hover,
+		&:focus-visible {
+			animation: none;
+		}
+	}
+
+	// 화면 전체를 어둡게 하고 설치 안내와 사용 설명서의 위치만 밝게 표시하는 안내
+	.sla-spotlight {
+		position: fixed;
+		inset: 0;
+		width: 100%;
+		max-width: none;
+		height: 100%;
+		max-height: none;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		outline: none;
+		background: transparent;
+		cursor: pointer;
+
+		// 어두운 배경은 밝게 표시할 영역의 그림자로 만듦
+		&::backdrop {
+			background: transparent;
+		}
+	}
+
+	.sla-spotlight-ring {
+		position: fixed;
+		border-radius: 8px;
+		background: transparent;
+		box-shadow: 0 0 0 3px var(--sla-primary), 0 0 0 9999px rgba(17, 20, 30, 0.55);
+		pointer-events: none;
+		transition: opacity 0.2s;
+	}
+
+	.sla-spotlight-tip {
+		position: fixed;
+		width: min(300px, calc(100vw - 32px));
+		padding: 16px 18px;
+		border-radius: 12px;
+		background: #fff;
+		box-shadow: 0 12px 32px rgba(17, 20, 30, 0.22);
+		color: var(--sla-text);
+		text-align: left;
+
+		> strong {
+			display: block;
+			font-size: 15px;
+			font-weight: 700;
+		}
+
+		p {
+			margin-top: 4px;
+			color: var(--sla-text);
+			font-size: 13px;
+		}
+
+		small {
+			display: block;
+			margin-top: 10px;
+			color: var(--sla-muted);
+			font-size: 12px;
+		}
+	}
+
+	.sla-spotlight-arrow {
+		position: absolute;
+		top: -6px;
+		width: 12px;
+		height: 12px;
+		margin-left: -6px;
+		background: #fff;
+		transform: rotate(45deg);
+	}
+
+	// 화면 읽기 프로그램에만 전달하는 문구
+	.sla-sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	.sla-guide-panel {
+		> .sla-notice {
+			margin-top: 12px;
+		}
+
+		// 로그인 버튼이 보이지 않는 원인과 해결 방법
+		.sla-guide-cause {
+			margin-top: 16px;
+			padding-top: 16px;
+			border-top: 1px solid var(--sla-border);
+
+			h3 {
+				margin: 0;
+				font-size: 14px;
+				font-weight: 700;
+			}
+
+			p {
+				margin-top: 4px;
+				color: var(--sla-muted);
+				font-size: 13px;
+			}
+
+			&.is-row {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				justify-content: space-between;
+				gap: 12px;
+
+				> div {
+					flex: 1;
+					min-width: 220px;
+				}
+			}
+		}
+
+		.sla-links {
+			align-items: center;
+		}
+
+		code {
+			padding: 1px 5px;
+			border: 0;
+			border-radius: 4px;
+			background: var(--sla-soft);
+			color: var(--sla-text);
+			font-family: Consolas, "SF Mono", Menlo, monospace;
+			font-size: 12px;
+			white-space: normal;
+		}
+	}
+
+	.sla-guide-list {
+		margin-top: 12px;
+		color: var(--sla-muted);
+		font-size: 13px;
+
+		li {
+			position: relative;
+			padding-left: 14px;
+
+			&::before {
+				position: absolute;
+				left: 2px;
+				content: "·";
+				font-weight: 700;
+			}
+
+			& + li {
+				margin-top: 4px;
+			}
+		}
+
+		strong {
+			color: var(--sla-text);
+		}
+	}
+
+	.sla-guide-trouble {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 16px;
+		margin-top: 20px;
+		padding-top: 14px;
+		border-top: 1px solid var(--sla-border);
+		font-size: 13px;
+
+		strong {
+			color: var(--sla-muted);
+		}
+	}
+
+	.sla-code-grid {
+		display: grid;
+		gap: 16px;
+		margin-top: 16px;
+	}
+
+	.sla-code-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		margin-bottom: 6px;
+
+		label {
+			margin: 0;
+			font-size: 13px;
+			font-weight: 600;
+		}
+	}
+
+	textarea.sla-input {
+		height: auto;
+		padding: 10px 12px;
+		overflow-x: auto;
+		line-height: 1.6;
+		white-space: pre;
+		word-break: normal;
+		overflow-wrap: normal;
+		resize: vertical;
 	}
 
 	// 단계별 입력
@@ -1197,6 +1548,12 @@
 		}
 	}
 
+	@media (max-width: 1023px) {
+		.sla-guide-steps {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
 	@media (max-width: 640px) {
 		.sla-card,
 		.sla-card.sla-details {
@@ -1246,6 +1603,10 @@
 			clip-path: inset(50%);
 		}
 
+		.sla-guide-head {
+			flex-direction: column;
+		}
+
 		.sla-steps li:has([aria-current]) {
 			flex: 3;
 		}
@@ -1262,6 +1623,7 @@
 	@media (prefers-reduced-motion: reduce) {
 		* {
 			transition: none !important;
+			animation: none !important;
 		}
 	}
 }

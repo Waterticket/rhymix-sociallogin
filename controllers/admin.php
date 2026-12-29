@@ -55,6 +55,7 @@ class Admin extends Base
 		}
 		Context::set('service_choices', $service_choices);
 		Context::set('manual_index_url', Service::MANUAL_INDEX_URL);
+		Context::set('setup_guide', Service::getSetupGuide($service_list));
 
 		$this->setTemplateFile('service_list');
 	}
@@ -135,6 +136,7 @@ class Admin extends Base
 		Context::set('use_email_confirm', \MemberModel::getMemberConfig()->enable_confirm === 'Y');
 		Context::set('use_phone_verification', ConfigModel::isPhoneVerificationAvailable());
 		Context::set('is_google_enabled', in_array('google', self::getConfig()->sns_services, true));
+		Context::set('setup_guide', Service::getSetupGuide());
 
 		$this->setTemplateFile('setting');
 	}
@@ -752,6 +754,60 @@ class Admin extends Base
 		$this->setMessage('success_updated');
 
 		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', 'dispSocialloginAdminSetting'));
+	}
+
+	/**
+	 * 설치 가이드를 숨기거나 다시 표시
+	 */
+	function procSocialloginAdminToggleSetupGuide()
+	{
+		$config = self::getConfig();
+		$config->hide_setup_guide = Context::get('hide') === 'Y' ? 'Y' : 'N';
+		$output = getController('module')->insertModuleConfig('sociallogin', $config);
+		if (!$output->toBool())
+		{
+			return $output;
+		}
+
+		$this->add('hidden', $config->hide_setup_guide === 'Y');
+		$this->_setSetupGuideRedirectUrl();
+	}
+
+	/**
+	 * 설치 가이드의 단계를 완료로 표시하거나 취소. 취소하면 그 뒤의 단계도 함께 취소
+	 */
+	function procSocialloginAdminCompleteSetupStep()
+	{
+		$step = Context::get('step');
+		if (!in_array($step, Service::SETUP_GUIDE_MANUAL_STEPS, true))
+		{
+			throw new \Rhymix\Framework\Exceptions\InvalidRequest;
+		}
+
+		$done = Context::get('done') !== 'N';
+		$config = self::getConfig();
+		$config->setup_guide_done_steps = $done
+			? array_values(array_unique([...Service::getDoneSetupSteps(), $step]))
+			: array_values(array_intersect(array_slice(Service::SETUP_GUIDE_MANUAL_STEPS, 0, array_search($step, Service::SETUP_GUIDE_MANUAL_STEPS, true)), Service::getDoneSetupSteps()));
+		$output = getController('module')->insertModuleConfig('sociallogin', $config);
+		if (!$output->toBool())
+		{
+			return $output;
+		}
+
+		$this->add('step', $step);
+		$this->add('done', $done);
+		$this->add('done_steps', $config->setup_guide_done_steps);
+		$this->_setSetupGuideRedirectUrl();
+	}
+
+	/**
+	 * 스크립트를 사용할 수 없어 설치 가이드의 버튼을 폼으로 전송한 경우, 버튼을 누른 화면으로 돌아감
+	 */
+	protected function _setSetupGuideRedirectUrl(): void
+	{
+		$return_act = Context::get('return_act');
+		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', in_array($return_act, ['dispSocialloginAdminSettingApi', 'dispSocialloginAdminSetting'], true) ? $return_act : 'dispSocialloginAdminSettingApi'));
 	}
 
 	/**

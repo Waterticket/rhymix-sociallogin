@@ -198,6 +198,100 @@ class AdminTest extends TestCase
 		}
 	}
 
+	// ---- 설치 가이드 ----
+
+	public function testSetupGuideState(): void
+	{
+		$no_keys = array_fill_keys(['google_client_id', 'google_client_secret', 'naver_client_id', 'naver_client_secret', 'kakao_client_id', 'kakao_client_secret', 'twitter_client_id', 'twitter_client_secret'], '') + ['oidc_providers' => []];
+		$state = function(array $config) {
+			Fixture::config($config);
+			$guide = Service::getSetupGuide();
+			return [$guide->default_step, $guide->is_test_done, $guide->is_buttons_done, $guide->is_hidden];
+		};
+		$this->same(['register', false, false, false], $state(['sns_services' => [], 'sns_login' => 'N'] + $no_keys), '처음 설치한 상태');
+		$this->same(['register', false, false, false], $state(['sns_services' => ['google']] + $no_keys), '키가 없는 서비스만 켠 상태');
+		$this->same([false, true], [Service::getSetupGuide()->has_configured_service, Service::getSetupGuide()->has_enabled_service]);
+		$this->same(['test', false, false, false], $state(['sns_services' => []]), '키만 입력한 상태');
+		$this->same(['test', false, false, false], $state([]), '서비스를 켜도 직접 완료하기 전에는 넘어가지 않는다');
+		$this->same(['test', false, false, false], $state(['sns_login' => 'N']), '서비스를 켰지만 소셜 로그인을 끈 상태');
+		$this->same([true, false], [Service::getSetupGuide()->has_enabled_service, Service::getSetupGuide()->is_sns_login_enabled]);
+
+		$this->same(['buttons', true, false, false], $state(['setup_guide_done_steps' => ['test']]), '테스트 완료');
+		$this->same(['test', false, true, false], $state(['setup_guide_done_steps' => ['buttons']]), '버튼만 확인한 상태');
+		$this->same(['launch', true, true, false], $state(['setup_guide_done_steps' => ['buttons', 'test']]), '모두 완료');
+		$this->same(['register', true, true, false], $state(['sns_services' => [], 'setup_guide_done_steps' => ['test', 'buttons']] + $no_keys), '완료한 뒤 서비스를 모두 삭제한 상태');
+		foreach ([null, 'test', ['launch', 'x']] as $value)
+		{
+			$this->same(['test', false, false, false], $state(['setup_guide_done_steps' => $value]), '잘못된 값: ' . json_encode($value));
+		}
+
+		Fixture::link(Fixture::member(), 'google', 'google-1');
+		$this->same(true, $state([])[3], '이미 이용 중인 사이트에서는 완료 표시가 없어도 숨긴다');
+		$this->same(false, $state(['sns_login' => 'N'])[3], '소셜 로그인이 꺼져 있으면 표시한다');
+		$this->same(false, $state(['sns_services' => ['google'], 'google_client_secret' => ''])[3], '키가 있는 서비스가 모두 꺼져 있으면 표시한다');
+		$this->same(false, $state(['hide_setup_guide' => 'N'])[3], '직접 펼친 상태가 우선한다');
+		$this->same(true, $state(['sns_services' => [], 'hide_setup_guide' => 'Y'])[3], '직접 숨긴 상태가 우선한다');
+	}
+
+	public function testCompleteSetupStep(): void
+	{
+		$before = (array)Fixture::savedConfig();
+		foreach ([['buttons', 'Y', ['buttons']], ['test', null, ['buttons', 'test']], ['test', 'Y', ['buttons', 'test']], ['buttons', 'N', ['test']], ['buttons', 'N', ['test']], ['buttons', 'Y', ['test', 'buttons']], ['test', 'N', []], ['test', 'N', []], ['buttons', 'Y', ['buttons']], ['test', 'N', []], ['test', 'Y', ['test']], ['buttons', 'Y', ['test', 'buttons']]] as [$step, $done, $expected])
+		{
+			$response = $this->_call('procSocialloginAdminCompleteSetupStep', ['step' => $step, 'done' => $done]);
+			$this->same([$step, $done !== 'N'], [$response->get('step'), $response->get('done')]);
+			$this->same([], array_merge(array_diff($expected, Fixture::savedConfig()->setup_guide_done_steps), array_diff(Fixture::savedConfig()->setup_guide_done_steps, $expected)), "{$step}: {$done}");
+			$this->same(count($expected), count(Fixture::savedConfig()->setup_guide_done_steps), '중복 없이 저장한다');
+			$this->same(json_encode(Fixture::savedConfig()->setup_guide_done_steps), json_encode($response->get('done_steps')), '화면에 표시할 완료 단계');
+			$this->ok(array_is_list($response->get('done_steps')), '스크립트에서 배열로 받는다');
+		}
+		foreach (['register', 'launch', 'invalid', '', null, ['test']] as $step)
+		{
+			$this->rejects(fn() => $this->_call('procSocialloginAdminCompleteSetupStep', ['step' => $step, 'done' => 'N']), null, json_encode($step));
+		}
+		$after = (array)Fixture::savedConfig();
+		foreach ($before as $name => $value)
+		{
+			$this->same($value, $after[$name], "{$name}: 다른 설정은 유지한다");
+		}
+
+		$this->_call('procSocialloginAdminSetting', ['sns_login' => 'Y']);
+		$this->_call('procSocialloginAdminToggleSetupGuide', ['hide' => 'Y']);
+		$this->_call('procSocialloginAdminToggleService', ['service' => 'google', 'enabled' => 'N']);
+		$this->same(['test', 'buttons'], Service::getDoneSetupSteps(), '다른 설정을 저장해도 유지한다');
+
+		foreach (['dispSocialloginAdminSetting' => 'dispSocialloginAdminSetting', 'dispMemberAdminConfig' => 'dispSocialloginAdminSettingApi', 'https://evil.test' => 'dispSocialloginAdminSettingApi'] as $return_act => $expected)
+		{
+			parse_str(parse_url($this->_call('procSocialloginAdminCompleteSetupStep', ['step' => 'test', 'return_act' => $return_act])->getRedirectUrl(), PHP_URL_QUERY), $query);
+			$this->same(['module' => 'admin', 'act' => $expected], $query, $return_act);
+		}
+	}
+
+	public function testToggleSetupGuide(): void
+	{
+		$before = (array)Fixture::savedConfig();
+		foreach (['Y' => 'Y', 'N' => 'N', '' => 'N', 'x' => 'N'] as $value => $expected)
+		{
+			$response = $this->_call('procSocialloginAdminToggleSetupGuide', ['hide' => $value]);
+			$this->same([$expected, $expected === 'Y'], [Fixture::savedConfig()->hide_setup_guide, $response->get('hidden')], "hide={$value}");
+		}
+		$after = (array)Fixture::savedConfig();
+		foreach ($before as $name => $value)
+		{
+			$this->same($value, $after[$name], "{$name}: 다른 설정은 유지한다");
+		}
+
+		$this->_call('procSocialloginAdminToggleSetupGuide', ['hide' => 'Y']);
+		$this->_call('procSocialloginAdminSetting', ['sns_login' => 'Y']);
+		$this->same('Y', Fixture::savedConfig()->hide_setup_guide, '모듈 설정을 저장해도 유지한다');
+
+		foreach (['dispSocialloginAdminSetting' => 'dispSocialloginAdminSetting', 'dispSocialloginAdminSettingApi' => 'dispSocialloginAdminSettingApi', 'dispMemberAdminConfig' => 'dispSocialloginAdminSettingApi', 'https://evil.test' => 'dispSocialloginAdminSettingApi'] as $return_act => $expected)
+		{
+			parse_str(parse_url($this->_call('procSocialloginAdminToggleSetupGuide', ['hide' => 'Y', 'return_act' => $return_act])->getRedirectUrl(), PHP_URL_QUERY), $query);
+			$this->same(['module' => 'admin', 'act' => $expected], $query, $return_act);
+		}
+	}
+
 	// ---- 연결 테스트 ----
 
 	/** 연결 테스트는 관리자 계정이나 회원 정보에 아무 영향도 주지 않아야 한다. */

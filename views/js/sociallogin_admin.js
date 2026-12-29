@@ -32,6 +32,12 @@ document.addEventListener('DOMContentLoaded', function() {
 		});
 	});
 
+	/* 설치 가이드 */
+	const setupGuide = root.querySelector('[data-setup-guide]');
+	if (setupGuide) {
+		initSetupGuide(setupGuide);
+	}
+
 	/* 저장되지 않은 수정 사항 안내 */
 	root.querySelectorAll('form[data-unsaved]').forEach(initUnsavedNotice);
 
@@ -41,7 +47,7 @@ document.addEventListener('DOMContentLoaded', function() {
 		initServiceUsage(serviceUsage);
 	}
 
-	/* 주소 복사 */
+	/* 주소와 코드 복사 */
 	root.querySelectorAll('[data-copy]').forEach(function(button) {
 		const label = button.textContent;
 		button.addEventListener('click', function() {
@@ -94,6 +100,166 @@ document.addEventListener('DOMContentLoaded', function() {
 
 	function getErrorMessage(data, element) {
 		return data && data.error && data.message ? data.message : element.dataset.failed;
+	}
+
+	function initSetupGuide(guide) {
+		const tabs = Array.from(guide.querySelectorAll('[role="tab"]'));
+		const card = guide.querySelector('.sla-guide');
+		// 상단 탭에 있어 root 밖에 있음
+		const reopenForm = document.querySelector('.sla-guide-reopen');
+		const error = guide.querySelector('[data-error]');
+
+		// 테스트 단계를 보는 동안 서비스 목록의 테스트 버튼을 강조
+		function syncHighlight() {
+			root.classList.toggle('is-guide-test', !card.hidden && document.getElementById('guide_tab_test').getAttribute('aria-selected') === 'true');
+		}
+		syncHighlight();
+
+		function select(index) {
+			tabs.forEach(function(tab, i) {
+				tab.setAttribute('aria-selected', i === index ? 'true' : 'false');
+				tab.tabIndex = i === index ? 0 : -1;
+				document.getElementById(tab.getAttribute('aria-controls')).hidden = i !== index;
+			});
+			syncHighlight();
+		}
+		tabs.forEach(function(tab, i) {
+			tab.addEventListener('click', function() {
+				select(i);
+			});
+			tab.addEventListener('keydown', function(event) {
+				const target = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }[event.key];
+				if (target === undefined || event.altKey || event.ctrlKey || event.metaKey) {
+					return;
+				}
+				event.preventDefault();
+				const index = (target + tabs.length) % tabs.length;
+				select(index);
+				tabs[index].focus();
+			});
+		});
+
+		// 저장하지 않은 설정이 사라지지 않도록 새로고침하지 않고 AJAX로 전송
+		function submitWithAjax(form, callback) {
+			const button = form.querySelector('[type="submit"]');
+			// 코어가 3초 동안 비활성화하면 바로 다시 누를 수 없으므로 제외 (중복 전송은 아래에서 방지)
+			button.addEventListener('click', function(event) {
+				event.stopPropagation();
+			});
+			form.addEventListener('submit', function(event) {
+				event.preventDefault();
+				if (button.disabled) {
+					return;
+				}
+				button.disabled = true;
+				error.hidden = true;
+				Rhymix.ajax(null, new FormData(form), function(data) {
+					button.disabled = false;
+					callback(data);
+				}, function(data) {
+					button.disabled = false;
+					error.textContent = getErrorMessage(data, error);
+					error.hidden = false;
+				});
+			});
+		}
+
+		const spotlight = guide.querySelector('[data-spotlight]');
+		const tabTools = document.querySelector('[data-tab-tools]');
+
+		function placeSpotlight() {
+			const ring = spotlight.querySelector('[data-spotlight-ring]');
+			const tip = spotlight.querySelector('[data-spotlight-tip]');
+			const rect = tabTools.getBoundingClientRect();
+			ring.style.top = (rect.top - 4) + 'px';
+			ring.style.left = (rect.left - 10) + 'px';
+			ring.style.width = (rect.width + 20) + 'px';
+			ring.style.height = (rect.height + 8) + 'px';
+
+			const center = rect.left + rect.width / 2;
+			const left = Math.max(16, Math.min(center - tip.offsetWidth / 2, window.innerWidth - tip.offsetWidth - 16));
+			tip.style.top = (rect.bottom + 14) + 'px';
+			tip.style.left = left + 'px';
+			spotlight.querySelector('[data-spotlight-arrow]').style.left = (center - left) + 'px';
+		}
+
+		// 화면을 어둡게 하고 상단 탭의 설치 안내와 사용 설명서만 밝게 표시
+		function showSpotlight() {
+			// 좁은 화면에서는 탭을 가로로 스크롤해야 보임
+			tabTools.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'end' });
+			// 관리자 화면의 상단 메뉴까지 덮도록 최상위 레이어에 표시
+			spotlight.showModal();
+			placeSpotlight();
+			window.addEventListener('resize', placeSpotlight);
+			// 탭 안에서 스크롤한 경우도 확인
+			window.addEventListener('scroll', placeSpotlight, true);
+		}
+
+		spotlight.addEventListener('click', function() {
+			spotlight.close();
+		});
+		// Esc는 브라우저가 처리
+		spotlight.addEventListener('keydown', function(event) {
+			if (event.key === 'Tab') {
+				// 안에 이동할 곳이 없으므로 초점이 밖으로 나가지 않게 함
+				event.preventDefault();
+			} else if (event.key === 'Enter' || event.key === ' ') {
+				event.preventDefault();
+				spotlight.close();
+			}
+		});
+		spotlight.addEventListener('close', function() {
+			window.removeEventListener('resize', placeSpotlight);
+			window.removeEventListener('scroll', placeSpotlight, true);
+			reopenForm.querySelector('[type="submit"]').focus();
+		});
+
+		document.querySelectorAll('form[data-guide-toggle]').forEach(function(form) {
+			submitWithAjax(form, function(data) {
+				card.hidden = data.hidden;
+				reopenForm.hidden = !data.hidden;
+				syncHighlight();
+				if (data.hidden && form.dataset.guideSpotlight === 'Y') {
+					showSpotlight();
+					return;
+				}
+				// 누른 버튼이 사라지므로 새로 표시된 영역으로 초점을 옮김
+				(data.hidden ? reopenForm.querySelector('[type="submit"]') : card.querySelector('h2')).focus();
+			});
+		});
+
+		// 누른 버튼이 사라지므로 이동한 단계의 탭으로 초점을 옮김
+		function moveTo(step) {
+			const tab = document.getElementById('guide_tab_' + step);
+			select(tabs.indexOf(tab));
+			tab.focus();
+		}
+
+		guide.querySelectorAll('[data-guide-prev]').forEach(function(button) {
+			button.addEventListener('click', function() {
+				moveTo(button.dataset.guidePrev);
+			});
+		});
+
+		guide.querySelectorAll('form[data-guide-complete]').forEach(function(form) {
+			submitWithAjax(form, function(data) {
+				// 완료를 취소하면 그 뒤의 단계도 함께 취소되므로 모두 다시 표시
+				['test', 'buttons'].forEach(function(step) {
+					const tab = document.getElementById('guide_tab_' + step);
+					const number = tab.querySelector('.sla-step-no');
+					const done = data.done_steps.includes(step);
+					tab.classList.toggle('is-done', done);
+					tab.querySelector('.sla-sr-only').hidden = !done;
+					number.textContent = done ? '✓' : number.dataset.stepNo;
+					if (done) {
+						number.setAttribute('aria-hidden', 'true');
+					} else {
+						number.removeAttribute('aria-hidden');
+					}
+				});
+				moveTo(form.dataset.targetStep);
+			});
+		});
 	}
 
 	function initUnsavedNotice(form) {

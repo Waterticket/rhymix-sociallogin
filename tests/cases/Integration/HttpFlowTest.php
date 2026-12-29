@@ -4,6 +4,7 @@ namespace Rhymix\Modules\Sociallogin\Tests\Cases\Integration;
 
 use Rhymix\Framework\DB;
 use Rhymix\Modules\Sociallogin\Models\Config;
+use Rhymix\Modules\Sociallogin\Models\Service;
 use Rhymix\Modules\Sociallogin\Tests\Lib\Fixture;
 use Rhymix\Modules\Sociallogin\Tests\Lib\Idp;
 use Rhymix\Modules\Sociallogin\Tests\Lib\TestCase;
@@ -282,7 +283,7 @@ class HttpFlowTest extends TestCase
 	/** Apple 서버는 쿠키와 CSRF 토큰 없이 JSON을 보낸다. */
 	public function testAppleNotificationEndpoint(): void
 	{
-		$url = \Rhymix\Modules\Sociallogin\Models\Service::getUrlsToRegister('apple')['Server-to-Server Notification Endpoint'];
+		$url = Service::getUrlsToRegister('apple')['Server-to-Server Notification Endpoint'];
 		$this->ok(str_contains($url, 'procSocialloginAppleNotification'), $url);
 		$cookies = [];
 		$response = WebServer::request($url, $cookies, '{"payload":"x"}', ['Content-Type: application/json']);
@@ -321,6 +322,9 @@ class HttpFlowTest extends TestCase
 			$response = $this->_get('dispSocialloginAdmin' . $name, $cookies, ['module' => 'admin'] + $vars);
 			$this->ok($response->status === 200 && str_contains($response->body, 'sla-tabs'), "관리자 {$name}: {$response->status}");
 			$this->ok(!str_contains($response->body, '<script>alert(1)') && !str_contains($response->body, '<b>이름</b>'), "관리자 {$name}: 외부 값을 이스케이프한다");
+			$this->same(in_array($name, ['SettingApi', 'Setting'], true), str_contains($response->body, 'data-setup-guide'), "관리자 {$name}: 설치 가이드");
+			$this->same(in_array($name, ['SettingApi', 'Setting'], true), str_contains($response->body, 'sla-guide-reopen'), "관리자 {$name}: 설치 가이드를 다시 표시하는 버튼");
+			$this->ok(str_contains($response->body, '<a href="' . Service::MANUAL_INDEX_URL . '" target="_blank" rel="noopener noreferrer">사용 설명서</a>'), "관리자 {$name}: 상단 탭의 사용 설명서 링크");
 		}
 		$this->ok(!str_contains($this->_get('dispSocialloginAdminSnsList', $cookies, ['module' => 'admin'])->body, '메일 전달 꺼짐'), '메일 전달이 켜진 회원');
 		DB::getInstance()->query("UPDATE `sociallogin` SET email_forwarding = 'N' WHERE service_id = 'admin-sns'");
@@ -333,6 +337,79 @@ class HttpFlowTest extends TestCase
 		$this->ok(str_contains($body, 'name="app_id"') && str_contains($body, 'procSocialloginAppleNotification'), 'Apple 알림 주소와 App ID 입력란');
 		$response = $this->_get('dispSocialloginAdminServiceForm', $cookies, ['module' => 'admin', 'service' => 'oidc']);
 		$this->ok($response->status === 200 && !str_contains($response->body, 'secret-1'), 'OpenID Connect 시크릿을 화면에 표시하지 않는다');
+	}
+
+	/** 설치 가이드의 코드는 관리자 화면에서 실행되지 않고, 복사했을 때 템플릿에 바로 붙여넣을 수 있어야 한다. */
+	public function testSetupGuideScreen(): void
+	{
+		$admin = $this->_adminCookies();
+		Fixture::config(['hide_setup_guide' => 'N', 'oidc_providers' => ['oidc' => Idp::provider(['issuer' => self::$_idp])]]);
+		$body = $this->_get('dispSocialloginAdminSettingApi', $admin, ['module' => 'admin'])->body;
+		foreach ([
+			'blade' => "@if (!\$this->user->isMember() && class_exists('Rhymix\\Modules\\Sociallogin\\Api\\SocialLogin'))\n    {!! \\Rhymix\\Modules\\Sociallogin\\Api\\SocialLogin::getButtons() !!}\n@endif",
+			'xe' => "<!--@if(!\$this->user->isMember() && class_exists('Rhymix\\Modules\\Sociallogin\\Api\\SocialLogin'))-->\n    {\\Rhymix\\Modules\\Sociallogin\\Api\\SocialLogin::getButtons()|noescape}\n<!--@endif-->",
+		] as $name => $code)
+		{
+			preg_match('!<textarea id="guide_code_' . $name . '"[^>]*>\n?(.*?)</textarea>!s', $body, $matches);
+			$this->same($code, html_entity_decode($matches[1] ?? '', ENT_QUOTES), $name);
+		}
+
+		$this->ok(preg_match('!<details class="sla-details">.*?<a href="([^"]*)"[^>]*>직접 디자인 방법 보기</a>.*?</details>!s', $body, $matches) === 1, '직접 디자인 방법 보기 링크');
+		$this->same(Service::MANUAL_LAYOUT_URL . '#방법-2-직접-디자인하기', html_entity_decode($matches[1] ?? ''));
+
+		$this->ok(preg_match('#<dialog class="sla-spotlight"(?![^>]*\sopen)[^>]*>#', $body) === 1, '설치 안내와 사용 설명서의 위치 안내는 처음에 닫혀 있다');
+		$this->same(1, preg_match_all('!<form[^>]*data-guide-spotlight="Y"[^>]*>.*?</form>!s', $body, $matches), '설치 안내와 사용 설명서의 위치는 설치를 완료했을 때만 안내한다');
+		$this->ok(str_contains($matches[0][0] ?? '', '설치 완료 · 닫기'), '설치 완료 버튼에서 안내한다');
+
+		$this->ok(preg_match('!<input[^>]*id="guide_login_url"[^>]*value="(http://localhost/[^"]*)"!', $body, $matches) === 1, '로그인 화면의 전체 주소');
+		$guest = [];
+		$this->ok(str_contains(WebServer::request(html_entity_decode($matches[1]), $guest)->body, 'procMemberLogin'), '로그아웃 상태에서 로그인 화면이 열린다');
+
+		$this->ok(preg_match('!<a href="([^"]*act=dispLayoutAdminInstalledList)"[^>]*>레이아웃 설정</a>!', $body, $matches) === 1, '레이아웃 설정 링크');
+		$this->same(200, WebServer::request('http://localhost' . html_entity_decode($matches[1]), $admin)->status, '레이아웃 설정 화면이 열린다');
+
+		// 단계를 완료하면 다음 단계가 열리고, 이전 단계로 돌아가면 완료 표시가 취소된다
+		$state = function() use (&$admin) {
+			$body = $this->_get('dispSocialloginAdminSetting', $admin, ['module' => 'admin'])->body;
+			preg_match('!id="guide_tab_(\w+)"[^>]*aria-selected="true"!', $body, $matches);
+			preg_match_all('!id="guide_tab_(\w+)"[^>]*class="is-done"!', $body, $done);
+			return [$matches[1] ?? null, array_values(array_diff($done[1], ['register']))];
+		};
+		$this->ok(!str_contains($body, '완료 취소') && !str_contains($body, 'data-guide-done-state'), '완료 취소 버튼 대신 이전 단계 버튼을 사용한다');
+		preg_match_all('!<div class="sla-links" data-guide-step-actions="(\w+)">(.*?)</div>!s', $body, $actions);
+		$actions = array_combine($actions[1], $actions[2]);
+		$this->same(['test', 'buttons', 'launch'], array_keys($actions));
+		$this->ok(preg_match('!<button type="button"[^>]*data-guide-prev="register">이전 단계</button>!', $actions['test']) === 1, '2단계: 이전 단계');
+		foreach ([['test', 'test', 'Y', 'buttons', '테스트 성공했어요'], ['buttons', 'test', 'N', 'test', '이전 단계'], ['buttons', 'buttons', 'Y', 'launch', '로그인 버튼이 잘 보여요'], ['launch', 'buttons', 'N', 'buttons', '이전 단계']] as [$name, $step, $done, $target, $label])
+		{
+			$this->ok(preg_match('#<form[^>]*data-guide-complete="' . $step . '" data-target-step="' . $target . '">(?:(?!</form>).)*name="step" value="' . $step . '"(?:(?!</form>).)*name="done" value="' . $done . '"(?:(?!</form>).)*>' . $label . '</button>#s', $actions[$name]) === 1, "{$name}: {$label}");
+		}
+
+		$this->same(['test', []], $state());
+		$response = $this->_post('procSocialloginAdminCompleteSetupStep', $admin, ['step' => 'test', 'done' => 'Y', 'return_act' => 'dispSocialloginAdminSetting']);
+		$this->ok(str_ends_with($response->location, 'act=dispSocialloginAdminSetting'), "폼으로 전송하면 원래 화면으로 이동: {$response->status} {$response->location}");
+		$this->same(['buttons', ['test']], $state());
+		foreach ([['buttons', 'Y', 'launch', ['test', 'buttons']], ['buttons', 'N', 'buttons', ['test']], ['test', 'N', 'test', []], ['test', 'Y', 'buttons', ['test']], ['buttons', 'Y', 'launch', ['test', 'buttons']], ['test', 'N', 'test', []]] as [$step, $done, $expected, $done_steps])
+		{
+			$response = json_decode($this->_post('procSocialloginAdminCompleteSetupStep', $admin, ['step' => $step, 'done' => $done], ['Origin: http://localhost', 'Sec-Fetch-Site: same-origin', 'X-AJAX-Compat: JSON'])->body);
+			$this->same([0, $step, $done === 'Y', $done_steps], [$response->error ?? null, $response->step ?? null, $response->done ?? null, $response->done_steps ?? null]);
+			$this->same([$expected, $done_steps], $state(), "새로고침: {$step} {$done}");
+		}
+
+		$hidden = function(string $act) use (&$admin) {
+			$body = $this->_get($act, $admin, ['module' => 'admin'])->body;
+			$is_hidden = preg_match('!class="sla-card sla-guide"[^>]*\shidden!', $body) === 1;
+			$this->same(!$is_hidden, preg_match('!class="sla-guide-reopen"[^>]*\shidden!', $body) === 1, "{$act}: 가이드를 숨겼을 때만 다시 표시하는 버튼이 보인다");
+			return $is_hidden;
+		};
+		$this->same(false, $hidden('dispSocialloginAdminSetting'));
+		$response = $this->_post('procSocialloginAdminToggleSetupGuide', $admin, ['hide' => 'Y', 'return_act' => 'dispSocialloginAdminSetting']);
+		$this->ok(str_contains($response->location, 'act=dispSocialloginAdminSetting') && !str_contains($response->location, 'SettingApi'), "폼으로 전송하면 원래 화면으로 이동: {$response->status} {$response->location}");
+		$this->same([true, true], [$hidden('dispSocialloginAdminSetting'), $hidden('dispSocialloginAdminSettingApi')]);
+
+		$response = $this->_post('procSocialloginAdminToggleSetupGuide', $admin, ['hide' => 'N'], ['Origin: http://localhost', 'Sec-Fetch-Site: same-origin', 'X-AJAX-Compat: JSON']);
+		$this->same(false, json_decode($response->body)->hidden ?? null, $response->body);
+		$this->same(false, $hidden('dispSocialloginAdminSettingApi'));
 	}
 
 	/** 인증 수단에 따라 가입 화면의 입력란과 관리자 화면의 스위치가 달라지는가 */
