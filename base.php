@@ -298,9 +298,11 @@ class Base extends \ModuleObject
 
 		$args->act = $act ?? '';
 		$args->member_srl ??= Context::get('logged_info')->member_srl ?? 0;
-		$args->service ??= '';
-		$args->result ??= '';
-		$args->error_code ??= '';
+		// 해당하지 않는 항목은 빈 문자열이 아니라 NULL로 저장
+		foreach (['service', 'result', 'error_code'] as $key)
+		{
+			$args->$key = ($args->$key ?? '') === '' ? null : $args->$key;
+		}
 
 		executeQuery('sociallogin.insertLogRecord', $args);
 	}

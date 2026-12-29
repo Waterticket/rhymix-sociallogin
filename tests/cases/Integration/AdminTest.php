@@ -422,11 +422,11 @@ class AdminTest extends TestCase
 	{
 		$member_srl = Fixture::member(['nick_name' => '검색대상']);
 		foreach ([
-			[0, 'login', '', '', '', '결과 없음'],
-			[99999999, 'delete_member', '', 'success', '', '탈퇴한 회원'],
+			[0, 'login', null, null, null, '결과 없음'],
+			[99999999, 'delete_member', null, 'success', null, '탈퇴한 회원'],
 			[0, 'login', 'naver', 'error', 'token_error', '비회원 오류'],
 			[0, 'login', 'google', 'cancel', 'access_denied', '비회원 취소'],
-			[$member_srl, 'login', 'google', 'success', '', '회원'],
+			[$member_srl, 'login', 'google', 'success', null, '회원'],
 		] as $row)
 		{
 			DB::getInstance()->query("INSERT INTO `sociallogin_logs` (member_srl, category, service, result, error_code, content, ipaddress, regdate) VALUES (?, ?, ?, ?, ?, ?, '127.0.0.1', ?)", array_merge($row, [date('Y-m-d H:i:s')]));
@@ -440,6 +440,12 @@ class AdminTest extends TestCase
 		};
 		$all = ['회원', '비회원 취소', '비회원 오류', '탈퇴한 회원', '결과 없음'];
 		$this->same($all, $list([]), '비회원과 탈퇴한 회원의 기록도 최신순으로 표시한다');
+		// 화면을 출력하는 동안 PHP 경고가 발생하면 실패한다
+		\Rhymix\Modules\Sociallogin\Controllers\Admin::getInstance()->init();
+		$list(['act' => 'dispSocialloginAdminLogRecord']);
+		$html = (new \Rhymix\Framework\Template(\RX_BASEDIR . 'modules/sociallogin/views', 'log_record'))->compile();
+		$this->ok(preg_match('!<td>-</td>\s*<td>\s*-\s*</td>\s*<td class="is-wide">결과 없음</td>!', $html) === 1, '서비스와 결과가 없는 기록');
+		$this->same(['google', 'naver'], array_column(executeQueryArray('sociallogin.getLogServices')->data, 'service'), 'NULL은 쿼리에서 제외한다');
 		$this->same([['google', 'naver'], ['success', 'cancel', 'error']], [\Context::get('log_service_list'), \Context::get('log_result_list')]);
 		foreach ([
 			[['search_service' => 'google'], ['회원', '비회원 취소']],

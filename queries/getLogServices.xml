@@ -5,6 +5,9 @@
 	<columns>
 		<column name="service" />
 	</columns>
+	<conditions>
+		<condition operation="notnull" column="service" />
+	</conditions>
 	<groups>
 		<group column="service" />
 	</groups>

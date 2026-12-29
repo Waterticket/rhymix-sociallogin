@@ -77,7 +77,7 @@
 								-
 							@else
 								<span class="sla-badge{{ ['success' => ' is-success', 'cancel' => ' is-neutral'][$val->result] ?? '' }}">{{ lang('sociallogin.log_result_' . $val->result) }}</span>
-								{{ $val->error_code }}
+								{{ $val->error_code ?? '' }}
 							@endif
 						</td>
 						<td class="is-wide">{{ $val->content }}</td>

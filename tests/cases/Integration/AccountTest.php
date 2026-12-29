@@ -108,7 +108,7 @@ class AccountTest extends TestCase
 		}
 		$this->same(array_fill(0, 2, ['recheck', 'google', 'error', 'msg_invalid_sns_account']), Fixture::logs());
 		Fixture::google([], 'recheck');
-		$this->same(['recheck', 'google', 'success', ''], Fixture::logs()[2]);
+		$this->same(['recheck', 'google', 'success', null], Fixture::logs()[2]);
 		$this->same('VALIDATE_PASSWORD', $_SESSION['rechecked_password_step']);
 	}
 
@@ -156,7 +156,7 @@ class AccountTest extends TestCase
 
 		$clear('google');
 		$this->same([$other], array_map('intval', array_column(Fixture::rows('SELECT member_srl FROM sociallogin'), 'member_srl')), '자신의 연결만 해제한다');
-		$this->same([['sns_clear', 'google', 'success', '']], Fixture::logs());
+		$this->same([['sns_clear', 'google', 'success', null]], Fixture::logs());
 		$this->same('stored', MockHttp::sent(self::REVOKE)[0]->body['token'], '암호화한 토큰을 복원하여 파기한다');
 		$this->same(2, Fixture::count('sociallogin_user'), '재가입 확인용 ID는 남긴다');
 
@@ -231,7 +231,7 @@ class AccountTest extends TestCase
 		$this->ok(\MemberController::getInstance()->deleteMember($this->_member)->toBool(), '삭제 성공');
 		$this->same(['member-token'], array_map(fn($request) => $request->body['token'], MockHttp::sent(self::REVOKE)));
 		$this->same([0, 1], [Fixture::count('sociallogin'), Fixture::count('sociallogin_logs', "category = 'delete_member'")], '지원이 끝난 서비스의 연결도 지운다');
-		$this->same([['delete_member', '', 'success', '']], Fixture::logs(), '여러 서비스가 연결될 수 있으므로 서비스는 비워 둔다');
+		$this->same([['delete_member', null, 'success', null]], Fixture::logs(), '여러 서비스가 연결될 수 있으므로 서비스는 비워 둔다');
 	}
 
 	// ---- 비밀번호와 추가 정보 ----

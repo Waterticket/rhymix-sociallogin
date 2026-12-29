@@ -356,7 +356,7 @@ class HttpFlowTest extends TestCase
 		$this->ok($response->status === 303 && !str_contains($response->location, 'user_cancelled_authorize'), "{$response->status} {$response->location}");
 		$body = WebServer::request($response->location, $browser)->body;
 		$this->ok(str_contains($body, lang('sociallogin.msg_apple_access_denied')), '취소했다고 안내한다');
-		$this->same([['auth_request', 'apple', '', ''], ['login', 'apple', 'cancel', 'user_cancelled_authorize']], Fixture::logs());
+		$this->same([['auth_request', 'apple', null, null], ['login', 'apple', 'cancel', 'user_cancelled_authorize']], Fixture::logs());
 	}
 
 	/** Apple 서버는 쿠키와 CSRF 토큰 없이 JSON을 보낸다. */

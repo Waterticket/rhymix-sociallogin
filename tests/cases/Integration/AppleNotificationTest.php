@@ -50,7 +50,7 @@ class AppleNotificationTest extends TestCase
 		}
 		$logs = Fixture::rows('SELECT * FROM sociallogin_logs');
 		$this->same([2, 'sns_notification', $this->_member_srl], [count($logs), $logs[0]->category, (int)$logs[0]->member_srl]);
-		$this->same(array_fill(0, 2, ['sns_notification', 'apple', 'success', '']), Fixture::logs());
+		$this->same(array_fill(0, 2, ['sns_notification', 'apple', 'success', null]), Fixture::logs());
 		$this->ok(str_contains($logs[0]->content, '메일 전달 꺼짐'), $logs[0]->content);
 	}
 

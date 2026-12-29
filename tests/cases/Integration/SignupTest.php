@@ -40,7 +40,7 @@ class SignupTest extends TestCase
 		{
 			$this->ok(!isset($_SESSION[$key]), "세션에 {$key}가 남으면 안 된다");
 		}
-		$this->same([['login', 'google', 'success', '']], Fixture::logs(), '인증 기록');
+		$this->same([['login', 'google', 'success', null]], Fixture::logs(), '인증 기록');
 	}
 
 	/** 가입하면서 세션을 비워도 보고 있던 메뉴로 돌아가야 한다. */

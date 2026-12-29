@@ -157,6 +157,15 @@ class InstallTest extends TestCase
 		{
 			$this->ok(str_contains($normalized, $definition), "{$definition}: {$installed}");
 		}
+		foreach (['log_srl', 'member_srl', 'category', 'content', 'act', 'ipaddress', 'regdate'] as $column)
+		{
+			$this->same(true, $db->getColumnInfo('sociallogin_logs', $column)->notnull, "{$column}: NOT NULL");
+		}
+		foreach (['service', 'result', 'error_code'] as $column)
+		{
+			$info = $db->getColumnInfo('sociallogin_logs', $column);
+			$this->same([false, null], [$info->notnull, $info->default_value], "{$column}: DEFAULT NULL");
+		}
 		$this->ok(!str_contains($installed, 'micro_time') && !str_contains($installed, 'idx_result_regdate'), $installed);
 
 		$this->ok($db->dropTable('sociallogin_logs')->toBool(), '테이블 삭제');

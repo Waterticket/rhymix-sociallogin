@@ -243,11 +243,11 @@ class LoginTest extends TestCase
 		Fixture::call('User', 'dispSocialloginConnectSns', ['service' => 'google', 'type' => 'login']);
 		$regdate = Fixture::rows('SELECT regdate FROM sociallogin_logs')[0]->regdate;
 		$this->ok(preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', $regdate) && abs(time() - strtotime($regdate)) < 60, "기록한 시각: {$regdate}");
-		$check(['auth_request', 'google', '', ''], '인증 요청은 아직 결과가 없다');
+		$check(['auth_request', 'google', null, null], '인증 요청은 아직 결과가 없다');
 
 		$member_srl = $this->_member();
 		Fixture::google();
-		$check(['login', 'google', 'success', ''], '로그인');
+		$check(['login', 'google', 'success', null], '로그인');
 		$this->rejects(fn() => Fixture::google(), 'already_logged');
 		$check(['login', 'google', 'error', 'already_logged'], '예외로 중단된 로그인');
 		Fixture::login(null);
@@ -269,7 +269,10 @@ class LoginTest extends TestCase
 		$check(['login', 'google', 'error', 'login_failed'], '번역된 문구는 오류 코드로 저장하지 않는다');
 
 		\Rhymix\Modules\Sociallogin\Base::logRecord('somethingElse', new \stdClass);
-		$check(['unknown', '', '', ''], '알 수 없는 동작');
+		$check(['unknown', null, null, null], '알 수 없는 동작');
+		\Rhymix\Modules\Sociallogin\Base::logRecord('procSocialloginCallback', (object)['type' => 'login', 'sns' => '', 'service' => '', 'result' => '', 'msg' => 'x']);
+		$this->same(1, Fixture::count('sociallogin_logs', 'service IS NULL AND result IS NULL AND error_code IS NULL'), '빈 문자열은 NULL로 저장한다');
+		$check(['login', null, null, null], '빈 문자열');
 	}
 
 	/** DB 오류의 문구에는 쿼리와 회원 정보가 들어 있을 수 있다. */
