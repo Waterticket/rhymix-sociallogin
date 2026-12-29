@@ -1,0 +1,21 @@
+<query id="getDashboardLogSummary" action="select">
+	<tables>
+		<table name="sociallogin_logs" />
+	</tables>
+	<columns>
+		<column name="service" />
+		<column name="category" />
+		<column name="result" />
+		<column name="act" />
+		<column name="count(*)" alias="cnt" />
+	</columns>
+	<conditions>
+		<condition operation="more" column="regdate" var="regdate_more" notnull="notnull" />
+	</conditions>
+	<groups>
+		<group column="service" />
+		<group column="category" />
+		<group column="result" />
+		<group column="act" />
+	</groups>
+</query>

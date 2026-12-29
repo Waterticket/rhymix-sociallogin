@@ -8,6 +8,7 @@ use Rhymix\Framework\DB;
 use Rhymix\Framework\Exception;
 use Rhymix\Modules\Sociallogin\Base;
 use Rhymix\Modules\Sociallogin\Models\Config as ConfigModel;
+use Rhymix\Modules\Sociallogin\Models\Dashboard;
 use Rhymix\Modules\Sociallogin\Models\LogCleaner;
 use Rhymix\Modules\Sociallogin\Models\OidcProvider;
 use Rhymix\Modules\Sociallogin\Models\Service;
@@ -40,6 +41,43 @@ class Admin extends Base
 		$this->setTemplatePath($this->module_path . 'views');
 		Context::loadFile([$this->module_path . 'views/js/sociallogin_admin.js', 'body']);
 		Context::loadFile([$this->module_path . 'views/css/admin.scss']);
+	}
+
+	/**
+	 * 대시보드. 관리자 메뉴에서 모듈을 열면 처음 표시하는 화면
+	 */
+	function dispSocialloginAdminDashboard()
+	{
+		$service_list = Service::getList();
+		$summary = Dashboard::getSummary(self::_getDashboardPeriod(), $service_list);
+		$status = Dashboard::getChecks($summary->services, self::_countUnneededData());
+
+		Context::set('summary', $summary);
+		Context::set('checks', $status->checks);
+		Context::set('warnings', $status->warnings);
+		Context::set('period_list', array_keys(Dashboard::PERIODS));
+		Context::set('setup_guide', Service::getSetupGuide($service_list));
+
+		$this->setTemplateFile('dashboard');
+	}
+
+	/**
+	 * 대시보드의 통계를 다시 집계
+	 */
+	function procSocialloginAdminRefreshDashboard()
+	{
+		Dashboard::clearCache();
+		$this->setMessage('sociallogin.msg_dashboard_refreshed');
+		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', 'dispSocialloginAdminDashboard', 'period', self::_getDashboardPeriod()));
+	}
+
+	/**
+	 * 요청한 조회 기간. 목록에 없는 값이면 기본 기간을 사용
+	 */
+	protected static function _getDashboardPeriod(): string
+	{
+		$period = Context::get('period');
+		return is_string($period) && isset(Dashboard::PERIODS[$period]) ? $period : Dashboard::DEFAULT_PERIOD;
 	}
 
 	/**
@@ -418,6 +456,8 @@ class Admin extends Base
 			return $output;
 		}
 
+		Dashboard::clearCache();
+
 		// AJAX로 저장해도 새로고침한 목록에 결과를 표시
 		Context::setValidatorMessage('', lang('success_updated'), 'info');
 		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', 'dispSocialloginAdminSettingApi'));
@@ -441,6 +481,7 @@ class Admin extends Base
 
 		$config = self::getConfig();
 		Service::setEnabled($config, $service, $enabled);
+		Dashboard::clearCache();
 		return getController('module')->insertModuleConfig('sociallogin', $config);
 	}
 
@@ -482,6 +523,7 @@ class Admin extends Base
 			return $output;
 		}
 
+		Dashboard::clearCache();
 		if ($provider)
 		{
 			OidcProvider::deleteIcon($provider->icon_file);
@@ -767,6 +809,7 @@ class Admin extends Base
 
 		getController('module')->insertModuleConfig('sociallogin', $config);
 		LogCleaner::sync();
+		Dashboard::clearCache();
 
 		$this->setMessage('success_updated');
 
@@ -824,7 +867,7 @@ class Admin extends Base
 	protected function _setSetupGuideRedirectUrl(): void
 	{
 		$return_act = Context::get('return_act');
-		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', in_array($return_act, ['dispSocialloginAdminSettingApi', 'dispSocialloginAdminSetting'], true) ? $return_act : 'dispSocialloginAdminSettingApi'));
+		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', in_array($return_act, ['dispSocialloginAdminDashboard', 'dispSocialloginAdminSettingApi', 'dispSocialloginAdminSetting'], true) ? $return_act : 'dispSocialloginAdminSettingApi'));
 	}
 
 	/**
@@ -849,6 +892,7 @@ class Admin extends Base
 			}
 		}
 		$oDB->commit();
+		Dashboard::clearCache();
 
 		$this->setMessage('success_deleted');
 
@@ -899,6 +943,7 @@ class Admin extends Base
 			return $output;
 		}
 
+		Dashboard::clearCache();
 		$this->setMessage('success_deleted');
 
 		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', 'dispSocialloginAdminLogRecord'));
@@ -918,12 +963,13 @@ class Admin extends Base
 			{
 				return $output;
 			}
+			Dashboard::clearCache();
 			$this->setMessage('sociallogin.msg_legacy_log_table_dropped');
 		}
 
 		// 서비스 화면은 서비스를 지정해야 열 수 있으므로 상단 탭의 화면으로만 이동
 		$return_act = Context::get('return_act');
-		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', in_array($return_act, ['dispSocialloginAdminSettingApi', 'dispSocialloginAdminSetting', 'dispSocialloginAdminLogRecord', 'dispSocialloginAdminSnsList', 'dispSocialloginAdminMigration'], true) ? $return_act : 'dispSocialloginAdminSetting'));
+		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', in_array($return_act, ['dispSocialloginAdminDashboard', 'dispSocialloginAdminSettingApi', 'dispSocialloginAdminSetting', 'dispSocialloginAdminLogRecord', 'dispSocialloginAdminSnsList', 'dispSocialloginAdminMigration'], true) ? $return_act : 'dispSocialloginAdminSetting'));
 	}
 
 	function procSocialloginAdminMigration()
@@ -944,6 +990,7 @@ class Admin extends Base
 			SELECT `member_srl`, `service`, `id`, `name`, `email`,`profile_image`, `profile_url`, `profile_info`, `access_token`, `refresh_token`, `linkage`, `regdate`
 			FROM socialxe';
 		$oDB->query($source);
+		Dashboard::clearCache();
 
 		$this->setMessage('success_updated');
 		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', 'dispSocialloginAdminMigration'));

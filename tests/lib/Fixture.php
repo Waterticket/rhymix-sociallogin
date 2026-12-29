@@ -41,6 +41,7 @@ class Fixture
 	{
 		self::cleanUp();
 		MockHttp::reset();
+		Clock::$now = null;
 		self::memberConfig();
 		self::config();
 	}

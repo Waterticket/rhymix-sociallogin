@@ -1,0 +1,21 @@
+<query id="getDashboardTimeline" action="select">
+	<tables>
+		<table name="sociallogin_logs" />
+	</tables>
+	<columns>
+		<column name="substr(regdate,1,13)" alias="hour" />
+		<column name="floor(minute(regdate)/15)" alias="quarter" />
+		<column name="result" />
+		<column name="count(*)" alias="cnt" />
+	</columns>
+	<conditions>
+		<condition operation="more" column="regdate" var="regdate_more" notnull="notnull" />
+		<condition operation="in" column="category" var="category" notnull="notnull" pipe="and" />
+		<condition operation="in" column="result" var="result" notnull="notnull" pipe="and" />
+	</conditions>
+	<groups>
+		<group column="substr(regdate,1,13)" />
+		<group column="floor(minute(regdate)/15)" />
+		<group column="result" />
+	</groups>
+</query>

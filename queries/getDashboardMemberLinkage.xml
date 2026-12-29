@@ -1,0 +1,18 @@
+<query id="getDashboardMemberLinkage" action="select">
+	<tables>
+		<table name="sociallogin" alias="sns" />
+		<table name="member" alias="member" type="left join">
+			<conditions>
+				<condition operation="equal" column="member.member_srl" var="sns.member_srl" />
+			</conditions>
+		</table>
+	</tables>
+	<columns>
+		<column name="sns.service" alias="service" />
+		<column name="count(*)" alias="member_count" />
+		<column name="sum(case when timestampdiff(second, member.regdate, sns.regdate) &lt; 60 then 1 else 0 end)" alias="signup_count" />
+	</columns>
+	<groups>
+		<group column="sns.service" />
+	</groups>
+</query>

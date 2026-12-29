@@ -1,6 +1,7 @@
 {{-- 관리자 화면 공통 상단. 제목과 메시지는 다른 모듈과 같은 관리자 공통 스타일을 사용하므로 .sl-admin 밖에서 불러옴 --}}
 @php
 	$sl_tabs = [
+		'cmd_dashboard' => ['dispSocialloginAdminDashboard'],
 		'service_setting' => ['dispSocialloginAdminSettingApi', 'dispSocialloginAdminServiceForm', 'dispSocialloginAdminServiceTest'],
 		'cmd_environment_setting' => ['dispSocialloginAdminSetting'],
 		'cmd_log_record' => ['dispSocialloginAdminLogRecord'],

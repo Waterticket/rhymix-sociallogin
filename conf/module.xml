@@ -50,14 +50,16 @@
 		<action name="procSocialloginMemberModifyPassword" class="Controllers\User" standalone="true" />
 		<action name="procSocialloginMemberLeave" class="Controllers\User" standalone="true" />
 
+		<action name="dispSocialloginAdminDashboard" class="Controllers\Admin" menu_name="sociallogin" admin_index="true" menu_index="true"/>
 		<action name="dispSocialloginAdminSettingApi" class="Controllers\Admin" menu_name="sociallogin"/>
 		<action name="dispSocialloginAdminServiceForm" class="Controllers\Admin" menu_name="sociallogin"/>
 		<action name="dispSocialloginAdminServiceTest" class="Controllers\Admin" menu_name="sociallogin"/>
-		<action name="dispSocialloginAdminSetting" class="Controllers\Admin" menu_name="sociallogin" admin_index="true" menu_index="true"/>
+		<action name="dispSocialloginAdminSetting" class="Controllers\Admin" menu_name="sociallogin"/>
 		<action name="dispSocialloginAdminLogRecord" class="Controllers\Admin" menu_name="sociallogin"/>
 		<action name="dispSocialloginAdminSnsList" class="Controllers\Admin" menu_name="sociallogin"/>
 		<action name="dispSocialloginAdminMigration" class="Controllers\Admin" menu_index="sociallogin" />
 
+		<action name="procSocialloginAdminRefreshDashboard" class="Controllers\Admin" />
 		<action name="procSocialloginAdminSaveService" class="Controllers\Admin" />
 		<action name="procSocialloginAdminCheckService" class="Controllers\Admin" />
 		<action name="procSocialloginAdminStartTest" class="Controllers\Admin" />

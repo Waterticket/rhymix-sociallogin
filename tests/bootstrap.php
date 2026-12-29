@@ -181,7 +181,7 @@ foreach (['member', 'spamfilter', 'sociallogin'] as $module)
 
 // 라이브러리는 드라이버가 처음 만들어질 때 불러오지만, 테스트용 제공자가 먼저 사용하므로 직접 불러온다.
 require_once dirname(__DIR__) . '/vendor/autoload.php';
-foreach (['Runner', 'MockHttp', 'Idp', 'Fixture', 'TestCase', 'WebServer'] as $name)
+foreach (['Clock', 'Runner', 'MockHttp', 'Idp', 'Fixture', 'TestCase', 'WebServer'] as $name)
 {
 	require_once __DIR__ . '/lib/' . $name . '.php';
 }

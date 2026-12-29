@@ -1,0 +1,11 @@
+<query id="getDashboardNewMemberCount" action="select">
+	<tables>
+		<table name="sociallogin" />
+	</tables>
+	<columns>
+		<column name="count(*)" alias="cnt" />
+	</columns>
+	<conditions>
+		<condition operation="more" column="regdate" var="regdate_more" notnull="notnull" />
+	</conditions>
+</query>

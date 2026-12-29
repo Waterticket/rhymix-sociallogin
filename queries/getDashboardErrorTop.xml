@@ -1,0 +1,27 @@
+<query id="getDashboardErrorTop" action="select">
+	<tables>
+		<table name="sociallogin_logs" />
+	</tables>
+	<columns>
+		<column name="service" />
+		<column name="result" />
+		<column name="error_code" />
+		<column name="count(*)" alias="cnt" />
+	</columns>
+	<conditions>
+		<condition operation="more" column="regdate" var="regdate_more" notnull="notnull" />
+		<condition operation="in" column="result" var="result" notnull="notnull" pipe="and" />
+		<condition operation="notnull" column="error_code" pipe="and" />
+	</conditions>
+	<groups>
+		<group column="service" />
+		<group column="result" />
+		<group column="error_code" />
+	</groups>
+	<navigation>
+		<index var="sort_index" default="cnt" order="desc" />
+		<index var="sort_index2" default="error_code" order="asc" />
+		<index var="sort_index3" default="service" order="asc" />
+		<list_count var="list_count" default="5" />
+	</navigation>
+</query>

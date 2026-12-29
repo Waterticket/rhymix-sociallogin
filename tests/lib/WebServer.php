@@ -38,7 +38,8 @@ class WebServer
 		fclose($socket);
 
 		$null = ['file', '/dev/null', 'w'];
-		$process = proc_open(array_merge([PHP_BINARY, '-S', '127.0.0.1:' . $port], $arguments), [['file', '/dev/null', 'r'], $null, $null], $pipes, \RX_BASEDIR, $env + getenv());
+		// 코어는 캐시를 꺼도 모듈 설정을 PHP 파일로 저장한다. opcache가 켜져 있으면 테스트가 바꾼 설정이 최대 2초 동안 반영되지 않는다.
+		$process = proc_open(array_merge([PHP_BINARY, '-d', 'opcache.enable=0', '-S', '127.0.0.1:' . $port], $arguments), [['file', '/dev/null', 'r'], $null, $null], $pipes, \RX_BASEDIR, $env + getenv());
 		self::$_processes[] = $process;
 		for ($i = 0; $i < 100; $i++)
 		{

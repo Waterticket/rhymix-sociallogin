@@ -263,6 +263,45 @@ class HttpFlowTest extends TestCase
 		$this->same(false, in_array('google', Fixture::savedConfig()->sns_services, true), '관리자의 요청');
 	}
 
+	/** 대시보드는 모듈의 첫 화면이며, 통계는 관리자가 같은 사이트에서 POST로 요청한 경우에만 다시 집계한다. */
+	public function testDashboard(): void
+	{
+		$this->same('dispSocialloginAdminDashboard', \ModuleModel::getModuleActionXml('sociallogin')->admin_index_act);
+		$admin = $this->_adminCookies();
+		$member = $guest = [];
+		$this->_user('user-1');
+		$this->_login($member);
+		$generated = function(string $period = '') use (&$admin) {
+			$response = $this->_get('dispSocialloginAdminDashboard', $admin, ['module' => 'admin', 'period' => $period]);
+			$content = substr($response->body, intval(strpos($response->body, '<div class="sl-admin">')));
+			$this->ok($response->status === 200 && preg_match('!<nav aria-label="[^"]*">\s*<a [^>]*act=dispSocialloginAdminDashboard"[^>]*aria-current="page"!', $response->body) === 1, "첫 번째 탭: {$response->status}");
+			preg_match('!<dt>인증 성공률</dt>\s*<dd>([^<]*)</dd>\s*<dd>완료 (\d+)건!', $content, $matches);
+			return intval($matches[2] ?? -1);
+		};
+		$before = $generated('24h');
+		$this->ok($before >= 2, "실제 로그인을 집계한다: {$before}");
+
+		$act = 'procSocialloginAdminRefreshDashboard';
+		DB::getInstance()->query("INSERT INTO `sociallogin_logs` (category, service, result, content, act, ipaddress, regdate) VALUES ('login', 'oidc', 'success', '', 'procSocialloginCallback', '127.0.0.1', ?)", [date('Y-m-d H:i:s')]);
+		if (getenv('SL_CACHE') === 'memcached')
+		{
+			$this->_get($act, $admin, ['module' => 'sociallogin']);
+			$this->_post($act, $guest);
+			$this->_post($act, $member);
+			$this->_post($act, $admin, [], ['Origin: https://evil.test', 'Sec-Fetch-Site: cross-site']);
+			$this->same($before, $generated('24h'), 'GET, 관리자가 아닌 사용자, 다른 사이트의 요청으로는 캐시를 지우지 않는다');
+		}
+		foreach (['24h' => '24h', '"><b>' => '7d'] as $period => $expected)
+		{
+			$response = $this->_post($act, $admin, ['period' => $period]);
+			$this->ok(str_ends_with($response->location, 'act=dispSocialloginAdminDashboard&period=' . $expected), $response->location);
+		}
+		$this->same($before + 1, $generated('24h'), '다시 집계한다');
+
+		$response = $this->_post('procSocialloginAdminToggleSetupGuide', $admin, ['hide' => 'N', 'return_act' => 'dispSocialloginAdminDashboard']);
+		$this->ok(str_ends_with($response->location, 'act=dispSocialloginAdminDashboard'), $response->location);
+	}
+
 	/** 예전 인증 기록 테이블의 안내는 모든 관리자 화면에 표시하고, 관리자가 POST로 요청한 경우에만 삭제한다. */
 	public function testLegacyLogTable(): void
 	{
@@ -271,7 +310,7 @@ class HttpFlowTest extends TestCase
 		$member = $guest = [];
 		$this->_user('user-1');
 		$this->_login($member);
-		$pages = ['SettingApi' => [], 'ServiceForm' => ['service' => 'google'], 'ServiceTest' => ['service' => 'google'], 'Setting' => [], 'LogRecord' => [], 'SnsList' => [], 'Migration' => []];
+		$pages = ['Dashboard' => [], 'SettingApi' => [], 'ServiceForm' => ['service' => 'google'], 'ServiceTest' => ['service' => 'google'], 'Setting' => [], 'LogRecord' => [], 'SnsList' => [], 'Migration' => []];
 		$check = function(bool $expected) use ($pages, $act, &$admin) {
 			foreach ($pages + ['ServiceForm ' => ['service' => 'oidc']] as $name => $vars)
 			{
@@ -314,7 +353,7 @@ class HttpFlowTest extends TestCase
 		try
 		{
 			$admin = $this->_adminCookies();
-			foreach (['Setting', 'LogRecord'] as $name)
+			foreach (['Dashboard', 'Setting', 'LogRecord'] as $name)
 			{
 				$response = $this->_get('dispSocialloginAdmin' . $name, $admin, ['module' => 'admin']);
 				$this->ok($response->status === 200 && str_contains($response->body, 'sla-tabs'), "{$name}: {$response->status}");
@@ -396,13 +435,13 @@ class HttpFlowTest extends TestCase
 		Fixture::memberConfig();
 		$cookies = $this->_adminCookies();
 		DB::getInstance()->query("UPDATE `sociallogin` SET name = '<script>alert(1)</script>' WHERE service_id = 'admin-sns'");
-		foreach (['SettingApi' => [], 'ServiceForm' => ['service' => 'google'], 'ServiceTest' => ['service' => 'google'], 'Setting' => [], 'LogRecord' => [], 'SnsList' => [], 'Migration' => []] as $name => $vars)
+		foreach (['Dashboard' => [], 'SettingApi' => [], 'ServiceForm' => ['service' => 'google'], 'ServiceTest' => ['service' => 'google'], 'Setting' => [], 'LogRecord' => [], 'SnsList' => [], 'Migration' => []] as $name => $vars)
 		{
 			$response = $this->_get('dispSocialloginAdmin' . $name, $cookies, ['module' => 'admin'] + $vars);
 			$this->ok($response->status === 200 && str_contains($response->body, 'sla-tabs'), "관리자 {$name}: {$response->status}");
 			$this->ok(!str_contains($response->body, '<script>alert(1)') && !str_contains($response->body, '<b>이름</b>'), "관리자 {$name}: 외부 값을 이스케이프한다");
-			$this->same(in_array($name, ['SettingApi', 'Setting'], true), str_contains($response->body, 'data-setup-guide'), "관리자 {$name}: 설치 가이드");
-			$this->same(in_array($name, ['SettingApi', 'Setting'], true), str_contains($response->body, 'sla-guide-reopen'), "관리자 {$name}: 설치 가이드를 다시 표시하는 버튼");
+			$this->same(in_array($name, ['Dashboard', 'SettingApi', 'Setting'], true), str_contains($response->body, 'data-setup-guide'), "관리자 {$name}: 설치 가이드");
+			$this->same(in_array($name, ['Dashboard', 'SettingApi', 'Setting'], true), str_contains($response->body, 'sla-guide-reopen'), "관리자 {$name}: 설치 가이드를 다시 표시하는 버튼");
 			$this->ok(str_contains($response->body, '<a href="' . Service::MANUAL_INDEX_URL . '" target="_blank" rel="noopener noreferrer">사용 설명서</a>'), "관리자 {$name}: 상단 탭의 사용 설명서 링크");
 		}
 		$this->ok(!str_contains($this->_get('dispSocialloginAdminSnsList', $cookies, ['module' => 'admin'])->body, '메일 전달 꺼짐'), '메일 전달이 켜진 회원');

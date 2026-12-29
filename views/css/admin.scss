@@ -635,6 +635,11 @@
 			background: var(--sla-success-soft);
 			color: var(--sla-success);
 		}
+
+		&.is-danger {
+			background: var(--sla-danger-soft);
+			color: var(--sla-danger);
+		}
 	}
 
 	// 서비스 로고 (배경색과 비율은 각 업체의 규격)
@@ -1501,6 +1506,304 @@
 		}
 	}
 
+	// 대시보드
+	.sla-dash-head {
+		flex-wrap: wrap;
+	}
+
+	.sla-dash-tools {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.sla-periods {
+		display: flex;
+		padding: 3px;
+		border-radius: 10px;
+		background: var(--sla-soft);
+
+		a {
+			padding: 5px 14px;
+			border-radius: 7px;
+			color: var(--sla-muted);
+			font-weight: 600;
+			text-decoration: none;
+
+			&:hover {
+				color: var(--sla-text);
+			}
+
+			&.is-active {
+				background: #fff;
+				box-shadow: 0 1px 3px rgba(17, 20, 30, 0.16);
+				color: var(--sla-primary-dark);
+			}
+		}
+	}
+
+	.sla-dash-warnings {
+		h3 {
+			margin-bottom: 6px;
+			color: inherit;
+			font-size: 14px;
+		}
+
+		a {
+			margin-left: 4px;
+			color: inherit;
+			font-weight: 600;
+			text-decoration: underline;
+			white-space: nowrap;
+		}
+	}
+
+	.sla-kpis {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 16px;
+		margin: 0 0 16px;
+
+		.sla-card {
+			margin: 0;
+			padding: 18px 20px;
+		}
+
+		dt, dd {
+			margin: 0;
+			color: var(--sla-muted);
+			font-size: 13px;
+			font-weight: 500;
+		}
+
+		dt + dd {
+			color: var(--sla-text);
+			font-size: 26px;
+			font-weight: 700;
+			line-height: 1.4;
+		}
+	}
+
+	.sla-dash-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-items: start;
+		gap: 16px;
+		margin-bottom: 16px;
+
+		&.is-main {
+			grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+		}
+
+		.sla-card {
+			margin: 0;
+
+			> h3 {
+				margin-bottom: 12px;
+			}
+		}
+
+		small {
+			display: block;
+			color: var(--sla-muted);
+			font-size: 12px;
+			font-weight: 400;
+		}
+
+		// 스크린리더용 제목이 스크롤 영역 밖으로 나와 화면이 옆으로 밀리지 않도록 지정
+		.sla-table {
+			position: relative;
+		}
+
+		th, td {
+			padding: 11px 12px;
+		}
+	}
+
+	.sla-dash-empty {
+		padding: 28px 0;
+		color: var(--sla-muted);
+		text-align: center;
+	}
+
+	.sla-dash-note {
+		margin-top: 12px;
+		color: var(--sla-muted);
+		font-size: 13px;
+	}
+
+	.sla-dash-list {
+		li {
+			padding: 10px 0;
+			border-top: 1px solid var(--sla-border);
+		}
+
+		li > a,
+		li > p,
+		> .sla-dash-check {
+			display: flex;
+			align-items: center;
+			gap: 12px;
+		}
+
+		li > p {
+			justify-content: space-between;
+			font-size: 13px;
+		}
+
+		li > a {
+			color: inherit;
+			text-decoration: none;
+
+			&:hover strong {
+				text-decoration: underline;
+			}
+		}
+
+		// 오류 코드와 점검 내용이 남은 너비를 모두 사용
+		li > a > span:first-child,
+		.sla-dash-check > div {
+			flex: 1;
+			min-width: 0;
+		}
+
+		.sla-badge {
+			flex: none;
+		}
+	}
+
+	.sla-timeline {
+		margin-bottom: 16px;
+	}
+
+	.sla-timeline-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 4px 16px;
+		margin-bottom: 14px;
+
+		ul {
+			display: flex;
+			gap: 14px;
+			color: var(--sla-muted);
+			font-size: 12px;
+		}
+
+		li::before {
+			display: inline-block;
+			width: 10px;
+			height: 10px;
+			margin-right: 5px;
+			border-radius: 2px;
+			content: "";
+		}
+
+		.is-success::before {
+			background: var(--sla-success);
+		}
+
+		.is-cancel::before {
+			background: #e5a100;
+		}
+
+		.is-error::before {
+			background: var(--sla-danger);
+		}
+	}
+
+	.sla-timeline-plot {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: 6px 10px;
+		color: var(--sla-muted);
+		font-size: 11px;
+		line-height: 12px;
+
+		svg {
+			display: block;
+			width: 100%;
+			height: 160px;
+			overflow: visible;
+		}
+
+		// 화면 너비에 맞춰 늘어나도 눈금선의 굵기는 그대로 유지
+		line {
+			stroke: var(--sla-border);
+			stroke-width: 1px;
+			vector-effect: non-scaling-stroke;
+		}
+
+		.is-area {
+			fill: transparent;
+		}
+
+		g:hover .is-area {
+			fill: var(--sla-soft);
+		}
+
+		.is-success {
+			fill: var(--sla-success);
+		}
+
+		.is-cancel {
+			fill: #e5a100;
+		}
+
+		.is-error {
+			fill: var(--sla-danger);
+		}
+	}
+
+	// 글자의 가운데가 눈금선에 오도록 위아래로 반 줄씩 확장
+	.sla-timeline-y {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		margin: -6px 0;
+		text-align: right;
+	}
+
+	.sla-timeline-x {
+		display: flex;
+		grid-column: 2;
+
+		span {
+			display: flex;
+			flex: 1 1 0;
+			justify-content: center;
+			min-width: 0;
+			height: 12px;
+			white-space: nowrap;
+		}
+	}
+
+	.sla-bar {
+		display: block;
+		width: 100%;
+		height: 8px;
+		margin: 4px 0;
+		border-radius: 4px;
+		background: var(--sla-soft);
+
+		rect {
+			fill: var(--sla-primary);
+		}
+
+		.is-success {
+			fill: var(--sla-success);
+		}
+
+		.is-cancel {
+			fill: #e5a100;
+		}
+
+		.is-error {
+			fill: var(--sla-danger);
+		}
+	}
+
 	// 넓은 화면에서는 단계를 왼쪽에 세로로, 입력 항목을 오른쪽에 배치
 	@media (min-width: 1024px) {
 		.sla-wizard {
@@ -1549,6 +1852,15 @@
 	}
 
 	@media (max-width: 1023px) {
+		.sla-kpis {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		.sla-dash-grid,
+		.sla-dash-grid.is-main {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
 		.sla-guide-steps {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
@@ -1562,6 +1874,18 @@
 
 		.sla-table {
 			padding: 0;
+		}
+
+		.sla-kpis {
+			gap: 8px;
+
+			.sla-card {
+				padding: 14px;
+			}
+
+			dt + dd {
+				font-size: 22px;
+			}
 		}
 
 		.sla-title {
