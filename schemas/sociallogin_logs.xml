@@ -1,0 +1,14 @@
+<table name="sociallogin_logs">
+	<column name="log_srl" type="bigint" notnull="notnull" primary_key="primary_key" auto_increment="auto_increment" />
+	<column name="member_srl" type="bigint" notnull="notnull" default="0" index="idx_member_srl" />
+	<column name="category" type="varchar" size="40" notnull="notnull" />
+	<column name="service" type="varchar" size="40" notnull="notnull" default="" />
+	<column name="result" type="varchar" size="20" notnull="notnull" default="" />
+	<column name="error_code" type="varchar" size="64" notnull="notnull" default="" />
+	<column name="content" type="text" notnull="notnull" />
+	<column name="act" type="varchar" size="250" notnull="notnull" default="" />
+	<column name="ipaddress" type="varchar" size="128" notnull="notnull" index="idx_ipaddress" />
+	<column name="regdate" type="datetime" notnull="notnull" index="idx_regdate" />
+	<index name="idx_service_regdate" columns="service,regdate" />
+	<index name="idx_category_regdate" columns="category,regdate" />
+</table>

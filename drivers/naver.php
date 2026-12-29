@@ -46,16 +46,21 @@ class Naver extends Base
 	 */
 	function authenticate()
 	{
-		// 오류가 있을 경우 메세지 출력
-		if (\Context::get('error'))
+		// 위변조 체크
+		if (\Context::get('state') !== $_SESSION['sociallogin_auth']['state'])
 		{
-			return new \BaseObject(-1, 'Error ' . \Context::get('error') . ' : ' . \Context::get('error_description'));
+			return $this->_createError('msg_invalid_request', 'invalid_state');
 		}
 
-		// 위변조 체크
-		if (!\Context::get('code') || \Context::get('state') !== $_SESSION['sociallogin_auth']['state'])
+		// 사용자가 동의를 취소했거나 네이버에서 오류를 반환한 경우
+		if ($error = $this->_getCallbackError())
 		{
-			return new \BaseObject(-1, 'msg_invalid_request');
+			return $error;
+		}
+
+		if (!\Context::get('code'))
+		{
+			return $this->_createError('msg_invalid_request', 'invalid_request');
 		}
 
 		// API 요청 : 엑세스 토큰
@@ -69,7 +74,7 @@ class Naver extends Base
 		
 		if (empty($token['access_token']))
 		{
-			return new \BaseObject(-1, 'msg_errer_api_connect');
+			return $this->_createError('msg_errer_api_connect', $this->lastErrorCode, 'token_error');
 		}
 
 		// 토큰 삽입
@@ -92,7 +97,7 @@ class Naver extends Base
 		// 토큰 체크
 		if (!$serviceAccessData->token['access'])
 		{
-			return new \BaseObject(-1, 'msg_errer_api_connect');
+			return $this->_createError('msg_errer_api_connect', 'token_error');
 		}
 
 		// API 요청 : 프로필
@@ -101,7 +106,7 @@ class Naver extends Base
 		// 프로필 데이터가 없다면 오류
 		if (!($profile = $profile['response'] ?? null))
 		{
-			return new \BaseObject(-1, 'msg_errer_api_connect');
+			return $this->_createError('msg_errer_api_connect', $this->lastErrorCode, 'profile_error');
 		}
 
 		// 이메일 주소

@@ -1,6 +1,7 @@
 @include('_header')
 
 <div class="sl-admin">
+	@include('_legacy_log_notice')
 	<form action="./" method="post" class="sla-card">
 		<input type="hidden" name="module" value="sociallogin" />
 		<input type="hidden" name="act" value="procSocialloginAdminMigration" />

@@ -25,10 +25,11 @@ class InstallTest extends TestCase
 
 	public function testInstalledState(): void
 	{
-		foreach (['sociallogin', 'sociallogin_log', 'sociallogin_user'] as $table)
+		foreach (['sociallogin', 'sociallogin_logs', 'sociallogin_user'] as $table)
 		{
 			$this->ok(DB::getInstance()->isTableExists($table), $table);
 		}
+		$this->same([], glob(\RX_BASEDIR . 'modules/sociallogin/schemas/sociallogin_log.xml'), '예전 테이블의 스키마가 없어야 한다');
 		$this->same(count($this->_triggers()), $this->_count());
 		$this->same(false, Install::getInstance()->checkUpdate(), '설치 직후에는 업데이트할 것이 없어야 한다');
 	}
@@ -100,17 +101,17 @@ class InstallTest extends TestCase
 	{
 		foreach ([0, 29, 31] as $days)
 		{
-			DB::getInstance()->query("INSERT INTO `sociallogin_log` (category, content, micro_time, ipaddress, regdate) VALUES ('login', ?, '0', '127.0.0.1', ?)", [$days, date('YmdHis', strtotime("-{$days} day"))]);
+			DB::getInstance()->query("INSERT INTO `sociallogin_logs` (category, content, ipaddress, regdate) VALUES ('login', ?, '127.0.0.1', ?)", [$days, date('Y-m-d H:i:s', strtotime("-{$days} day"))]);
 		}
 		foreach ([0, -5, '', 'abc'] as $days)
 		{
 			Fixture::config(['delete_auto_log_record' => $days]);
 			LogCleaner::run();
-			$this->same(3, Fixture::count('sociallogin_log'), '자동삭제를 사용하지 않는 값: ' . json_encode($days));
+			$this->same(3, Fixture::count('sociallogin_logs'), '자동삭제를 사용하지 않는 값: ' . json_encode($days));
 		}
 		Fixture::config(['delete_auto_log_record' => '30']);
 		LogCleaner::run();
-		$this->same(['0', '29'], array_column(Fixture::rows('SELECT content FROM sociallogin_log ORDER BY regdate DESC'), 'content'));
+		$this->same(['0', '29'], array_column(Fixture::rows('SELECT content FROM sociallogin_logs ORDER BY regdate DESC'), 'content'));
 	}
 
 	public function testLogCleanerSchedule(): void
@@ -134,6 +135,71 @@ class InstallTest extends TestCase
 		{
 			\Rhymix\Framework\Config::set('queue.enabled', $before);
 			DB::getInstance()->query('DELETE FROM task_schedule WHERE handler = ?', [LogCleaner::HANDLER]);
+		}
+	}
+
+	protected function _createQuery(string $table): string
+	{
+		return preg_replace('/ AUTO_INCREMENT=\d+/', '', Fixture::rows("SHOW CREATE TABLE `{$table}`")[0]->{'Create Table'});
+	}
+
+	/** 새로 설치하면 새 테이블만 만들고, 예전 테이블이 있어도 건드리지 않는다. */
+	public function testInstallCreatesOnlyNewLogTable(): void
+	{
+		$db = DB::getInstance();
+		$installed = $this->_createQuery('sociallogin_logs');
+		foreach ([
+			'`log_srl` bigint(20) NOT NULL AUTO_INCREMENT', 'PRIMARY KEY (`log_srl`)', "`member_srl` bigint(20) NOT NULL DEFAULT 0",
+			'`regdate` datetime NOT NULL', 'KEY `idx_service_regdate` (`service`,`regdate`)', 'KEY `idx_category_regdate` (`category`,`regdate`)',
+		] as $definition)
+		{
+			$this->ok(str_contains(str_replace("DEFAULT '0'", 'DEFAULT 0', $installed), $definition), "{$definition}: {$installed}");
+		}
+		$this->ok(!str_contains($installed, 'micro_time') && !str_contains($installed, 'idx_result_regdate'), $installed);
+
+		$this->ok($db->dropTable('sociallogin_logs')->toBool(), '테이블 삭제');
+		getController('install')->installModule('sociallogin', './modules/sociallogin');
+		$this->same([$installed, false], [$this->_createQuery('sociallogin_logs'), $db->isTableExists('sociallogin_log')], '예전 테이블은 만들지 않는다');
+
+		Fixture::legacyLogTable();
+		$legacy = $this->_createQuery('sociallogin_log');
+		$db->dropTable('sociallogin_logs');
+		getController('install')->installModule('sociallogin', './modules/sociallogin');
+		$this->same([$installed, $legacy, 1], [$this->_createQuery('sociallogin_logs'), $this->_createQuery('sociallogin_log'), Fixture::count('sociallogin_log')], '예전 테이블을 그대로 둔다');
+	}
+
+	public function testUpdateKeepsLegacyLogTable(): void
+	{
+		$db = DB::getInstance();
+		$installed = $this->_createQuery('sociallogin_logs');
+		Fixture::legacyLogTable();
+		$legacy = $this->_createQuery('sociallogin_log');
+		$this->same(false, Install::getInstance()->checkUpdate(), '예전 테이블만으로는 업데이트를 요구하지 않는다');
+		$db->dropTable('sociallogin_logs');
+		$this->same(true, Install::getInstance()->checkUpdate());
+		// 테이블이 없는데 삭제 쿼리를 실행하면 경고가 발생해 실패한다
+		Fixture::config(['delete_auto_log_record' => 30]);
+		LogCleaner::run();
+		Fixture::loginAdmin();
+		Fixture::call('Admin', 'dispSocialloginAdminLogRecord');
+		$this->same([0, 1, []], [\Context::get('total_count'), \Context::get('page'), \Context::get('log_record_list') ?: []], '업데이트하기 전에도 인증 기록 화면을 열 수 있다');
+		for ($i = 0; $i < 2; $i++)
+		{
+			$this->ok(Install::getInstance()->moduleUpdate()->toBool(), '업데이트 성공');
+			$this->same([$installed, false], [$this->_createQuery('sociallogin_logs'), Install::getInstance()->checkUpdate()], '새로 설치한 테이블과 같아야 한다');
+			$this->same([$legacy, '예전 기록'], [$this->_createQuery('sociallogin_log'), Fixture::rows('SELECT content FROM sociallogin_log')[0]->content], '예전 테이블을 변경하거나 삭제하지 않는다');
+		}
+		$this->same([], Fixture::logs(), '예전 기록을 옮기지 않는다');
+
+		try
+		{
+			Install::getInstance()->moduleUninstall();
+			$this->same(1, Fixture::count('sociallogin_log'), '모듈을 삭제해도 예전 테이블은 그대로 둔다');
+		}
+		finally
+		{
+			Fixture::newRequest();
+			Install::getInstance()->moduleUpdate();
 		}
 	}
 }

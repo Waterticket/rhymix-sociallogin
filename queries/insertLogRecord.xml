@@ -1,14 +1,16 @@
 <query id="insertLogRecord" action="insert">
 	<tables>
-		<table name="sociallogin_log" />
+		<table name="sociallogin_logs" />
 	</tables>
 	<columns>
 		<column name="member_srl" var="member_srl" filter="number" />
 		<column name="category" var="category" minlength="1" maxlength="40" notnull="notnull" />
+		<column name="service" var="service" />
+		<column name="result" var="result" />
+		<column name="error_code" var="error_code" />
 		<column name="content" var="content" notnull="notnull" />
 		<column name="act" var="act" notnull="notnull" />
-		<column name="micro_time" var="micro_time" notnull="notnull" />
 		<column name="ipaddress" default="ipaddress()" />
-		<column name="regdate" default="curdate()" />
+		<column name="regdate" default="datetime()" />
 	</columns>
 </query>

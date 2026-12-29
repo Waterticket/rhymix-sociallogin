@@ -17,6 +17,11 @@ abstract class Base
 	protected $lastError = '';
 
 	/**
+	 * 마지막 API 요청에서 SNS가 반환한 오류 코드. 없으면 빈 문자열
+	 */
+	protected $lastErrorCode = '';
+
+	/**
 	 * Get a singleton instance of a driver class.
 	 */
 	public static function getInstance()
@@ -87,15 +92,58 @@ abstract class Base
 		$body = is_array($body) ? $body : [];
 		if ($status >= 200 && $status < 300 && empty($body['error']))
 		{
-			$this->lastError = '';
+			$this->lastError = $this->lastErrorCode = '';
 			return;
 		}
+
+		$codes = array_filter([$body['error_code'] ?? null, $body['error'] ?? null], 'is_string');
+		$this->lastErrorCode = strval(reset($codes));
 
 		$this->lastError = mb_substr(implode(' / ', array_filter([
 			$body['error_code'] ?? null,
 			$body['error'] ?? $body['title'] ?? null,
 			$body['error_description'] ?? $body['msg'] ?? $body['message'] ?? $body['detail'] ?? null,
 		], 'is_string')), 0, 300) ?: ($status ? 'HTTP ' . $status : 'connection error');
+	}
+
+	/**
+	 * 인증 기록에 남길 결과와 오류 코드를 붙인 오류. 오류 코드로 쓸 수 없는 값이면 $default를 사용
+	 */
+	protected function _createError(string $message, $error_code, string $default = 'unknown_error'): \BaseObject
+	{
+		$output = new \BaseObject(-1, $message);
+		$output->add('log_result', \Rhymix\Modules\Sociallogin\Base::RESULT_ERROR);
+		$output->add('log_error_code', \Rhymix\Modules\Sociallogin\Base::normalizeErrorCode($error_code, $default));
+		return $output;
+	}
+
+	/**
+	 * 사용자가 SNS의 동의 화면에서 취소한 경우
+	 */
+	protected function _createCancel(string $message, string $error_code = 'access_denied'): \BaseObject
+	{
+		$output = $this->_createError($message, $error_code);
+		$output->add('log_result', \Rhymix\Modules\Sociallogin\Base::RESULT_CANCEL);
+		return $output;
+	}
+
+	/**
+	 * 콜백에 포함된 취소 또는 오류를 변환. 오류가 없으면 null. 위조된 값을 기록하지 않도록 state를 확인한 후 호출해야 함
+	 */
+	protected function _getCallbackError(): ?\BaseObject
+	{
+		$error = \Context::get('error');
+		if (!$error)
+		{
+			return null;
+		}
+		if ($error === 'access_denied')
+		{
+			return $this->_createCancel(lang('sociallogin.msg_' . $this->service . '_access_denied'));
+		}
+
+		$error_code = \Rhymix\Modules\Sociallogin\Base::normalizeErrorCode($error, 'provider_error');
+		return $this->_createError(sprintf(lang('sociallogin.msg_' . $this->service . '_api_error'), $error_code), $error_code);
 	}
 
 	/**

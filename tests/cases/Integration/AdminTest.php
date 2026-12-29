@@ -417,4 +417,90 @@ class AdminTest extends TestCase
 	{
 		$this->rejects(fn() => $this->_call('procSocialloginAdminMigration'), 'msg_not_exists_table_socialxe');
 	}
+
+	public function testLogRecordFilters(): void
+	{
+		$member_srl = Fixture::member(['nick_name' => '검색대상']);
+		foreach ([
+			[0, 'login', '', '', '', '결과 없음'],
+			[99999999, 'delete_member', '', 'success', '', '탈퇴한 회원'],
+			[0, 'login', 'naver', 'error', 'token_error', '비회원 오류'],
+			[0, 'login', 'google', 'cancel', 'access_denied', '비회원 취소'],
+			[$member_srl, 'login', 'google', 'success', '', '회원'],
+		] as $row)
+		{
+			DB::getInstance()->query("INSERT INTO `sociallogin_logs` (member_srl, category, service, result, error_code, content, ipaddress, regdate) VALUES (?, ?, ?, ?, ?, ?, '127.0.0.1', ?)", array_merge($row, [date('Y-m-d H:i:s')]));
+		}
+
+		$list = function(array $vars) {
+			$this->_call('dispSocialloginAdminLogRecord', $vars);
+			$rows = array_values(\Context::get('log_record_list') ?: []);
+			$this->same(count($rows), (int)\Context::get('total_count'), '전체 개수 ' . json_encode($vars));
+			return array_column($rows, 'content');
+		};
+		$all = ['회원', '비회원 취소', '비회원 오류', '탈퇴한 회원', '결과 없음'];
+		$this->same($all, $list([]), '비회원과 탈퇴한 회원의 기록도 최신순으로 표시한다');
+		$this->same([['google', 'naver'], ['success', 'cancel', 'error']], [\Context::get('log_service_list'), \Context::get('log_result_list')]);
+		foreach ([
+			[['search_service' => 'google'], ['회원', '비회원 취소']],
+			[['search_result' => 'success'], ['회원', '탈퇴한 회원']],
+			[['search_service' => 'google', 'search_result' => 'cancel'], ['비회원 취소']],
+			[['search_service' => 'naver', 'search_category' => 'delete_member'], []],
+			[['search_target' => 'nick_name', 'search_keyword' => '검색'], ['회원']],
+			[['search_result' => 'cancel', 'search_target' => 'nick_name', 'search_keyword' => '검색'], []],
+			[['search_target' => 'content', 'search_keyword' => '비회원'], ['비회원 취소', '비회원 오류']],
+		] as [$vars, $expected])
+		{
+			$this->same($expected, $list($vars), json_encode($vars, JSON_UNESCAPED_UNICODE));
+		}
+		foreach (["' OR 1=1 --", 'facebook', ['google']] as $value)
+		{
+			$this->same($all, $list(['search_category' => $value, 'search_service' => $value, 'search_result' => $value]), '목록에 없는 값은 무시한다');
+			$this->same(['', '', ''], [\Context::get('search_category'), \Context::get('search_service'), \Context::get('search_result')]);
+		}
+	}
+
+	/** 조건이 빠진 삭제 쿼리는 모든 기록을 지우므로, 잘못된 번호는 실행하기 전에 거부해야 한다. */
+	public function testDeleteLogRecord(): void
+	{
+		foreach (['a', 'b', 'c'] as $content)
+		{
+			DB::getInstance()->query("INSERT INTO `sociallogin_logs` (category, content, ipaddress, regdate) VALUES ('login', ?, '127.0.0.1', '2026-01-01 00:00:00')", [$content]);
+		}
+		$contents = fn() => array_column(Fixture::rows('SELECT content FROM sociallogin_logs ORDER BY log_srl'), 'content');
+		$log_srl = Fixture::rows("SELECT log_srl FROM sociallogin_logs WHERE content = 'b'")[0]->log_srl;
+
+		foreach ([[], ['log_srl' => ''], ['log_srl' => '0'], ['log_srl' => '-1'], ['log_srl' => 'ALL'], ['log_srl' => 'abc'], ['log_srl' => $log_srl . ' OR 1=1'], ['log_srl' => $log_srl . "\n"],
+			['log_srl' => '1.5'], ['log_srl' => str_repeat('9', 30)], ['log_srl' => ['all']], ['log_srl' => [$log_srl]], ['date_srl' => 'all'], ['date_srl' => '20260101000000']] as $vars)
+		{
+			$this->rejects(fn() => $this->_call('procSocialloginAdminDeleteLogRecord', $vars), 'msg_invalid_request', json_encode($vars));
+			$this->same(['a', 'b', 'c'], $contents(), json_encode($vars));
+		}
+
+		$this->_call('procSocialloginAdminDeleteLogRecord', ['log_srl' => strval($log_srl)]);
+		$this->same(['a', 'c'], $contents(), '시각이 같은 다른 기록은 지우지 않는다');
+		$this->_call('procSocialloginAdminDeleteLogRecord', ['log_srl' => strval($log_srl)]);
+		$this->same(['a', 'c'], $contents(), '이미 지운 기록');
+		$this->_call('procSocialloginAdminDeleteLogRecord', ['log_srl' => 'all']);
+		$this->same([], $contents(), '모두 삭제');
+	}
+
+	public function testDropLegacyLogTable(): void
+	{
+		$db = DB::getInstance();
+		foreach (['dispSocialloginAdminLogRecord' => 'dispSocialloginAdminLogRecord', 'dispSocialloginAdminServiceForm' => 'dispSocialloginAdminSetting', 'https://evil.test/' => 'dispSocialloginAdminSetting', '' => 'dispSocialloginAdminSetting'] as $return_act => $expected)
+		{
+			Fixture::legacyLogTable();
+			$db->query("INSERT INTO `sociallogin_logs` (category, content, ipaddress, regdate) VALUES ('login', '새 기록', '127.0.0.1', '2026-01-01 00:00:00')");
+			$count = Fixture::count('sociallogin_logs');
+			foreach (['예전 인증 기록 테이블을 삭제했습니다.', '삭제할 예전 인증 기록 테이블이 없습니다.'] as $message)
+			{
+				$controller = $this->_call('procSocialloginAdminDropLegacyLogTable', ['return_act' => $return_act]);
+				$this->same([false, $count], [$db->isTableExists('sociallogin_log'), Fixture::count('sociallogin_logs')], '새 테이블은 그대로 둔다');
+				$this->same($message, lang($controller->getMessage()));
+				$this->ok(str_ends_with($controller->getRedirectUrl(), 'act=' . $expected), "{$return_act}: " . $controller->getRedirectUrl());
+			}
+		}
+		$this->_call('procSocialloginAdminDropLegacyLogTable', ['return_act' => ['dispSocialloginAdminLogRecord']]);
+	}
 }

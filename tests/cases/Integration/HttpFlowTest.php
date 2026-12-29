@@ -263,6 +263,72 @@ class HttpFlowTest extends TestCase
 		$this->same(false, in_array('google', Fixture::savedConfig()->sns_services, true), '관리자의 요청');
 	}
 
+	/** 예전 인증 기록 테이블의 안내는 모든 관리자 화면에 표시하고, 관리자가 POST로 요청한 경우에만 삭제한다. */
+	public function testLegacyLogTable(): void
+	{
+		$act = 'procSocialloginAdminDropLegacyLogTable';
+		$admin = $this->_adminCookies();
+		$member = $guest = [];
+		$this->_user('user-1');
+		$this->_login($member);
+		$pages = ['SettingApi' => [], 'ServiceForm' => ['service' => 'google'], 'ServiceTest' => ['service' => 'google'], 'Setting' => [], 'LogRecord' => [], 'SnsList' => [], 'Migration' => []];
+		$check = function(bool $expected) use ($pages, $act, &$admin) {
+			foreach ($pages + ['ServiceForm ' => ['service' => 'oidc']] as $name => $vars)
+			{
+				$response = $this->_get('dispSocialloginAdmin' . trim($name), $admin, ['module' => 'admin'] + $vars);
+				$this->ok($response->status === 200 && str_contains($response->body, 'sla-tabs'), "{$name}: {$response->status}");
+				$this->same($expected, str_contains($response->body, 'value="' . $act . '"'), "{$name}: 예전 테이블 안내");
+				// 스크립트는 첫 번째 .sl-admin만 처리한다
+				$this->same(1, substr_count($response->body, 'class="sl-admin"'), "{$name}: .sl-admin은 하나만 있어야 한다");
+			}
+		};
+		$check(false);
+		Fixture::legacyLogTable();
+		$check(true);
+
+		foreach (['sociallogin', 'admin'] as $module)
+		{
+			$this->_get($act, $admin, ['module' => $module]);
+			$this->_post($act, $guest, ['module' => $module]);
+			$this->_post($act, $member, ['module' => $module]);
+		}
+		$this->_post($act, $admin, [], ['Origin: https://evil.test', 'Sec-Fetch-Site: cross-site']);
+		$this->same(1, Fixture::count('sociallogin_log'), 'GET, 관리자가 아닌 사용자, 다른 사이트의 요청으로는 삭제하지 않는다');
+
+		$count = Fixture::count('sociallogin_logs');
+		foreach (['예전 인증 기록 테이블을 삭제했습니다.', '삭제할 예전 인증 기록 테이블이 없습니다.'] as $message)
+		{
+			$response = $this->_post($act, $admin, ['return_act' => 'dispSocialloginAdminLogRecord']);
+			$this->ok(str_contains($response->location, 'act=dispSocialloginAdminLogRecord'), $response->location);
+			$this->same([false, $count], [DB::getInstance()->isTableExists('sociallogin_log'), Fixture::count('sociallogin_logs')]);
+			$this->ok(str_contains($this->_get('dispSocialloginAdminLogRecord', $admin, ['module' => 'admin'])->body, $message), $message);
+		}
+		$check(false);
+	}
+
+	/** 파일을 올린 뒤 관리자가 모듈을 업데이트하기 전에도 사이트를 사용할 수 있어야 한다. */
+	public function testSiteWorksBeforeUpdate(): void
+	{
+		Fixture::legacyLogTable();
+		DB::getInstance()->dropTable('sociallogin_logs');
+		try
+		{
+			$admin = $this->_adminCookies();
+			foreach (['Setting', 'LogRecord'] as $name)
+			{
+				$response = $this->_get('dispSocialloginAdmin' . $name, $admin, ['module' => 'admin']);
+				$this->ok($response->status === 200 && str_contains($response->body, 'sla-tabs'), "{$name}: {$response->status}");
+			}
+			$this->same(true, $this->_isLogged($admin), '로그인');
+			$this->same(1, Fixture::count('sociallogin_log'), '예전 테이블에는 기록하지 않는다');
+		}
+		finally
+		{
+			\Rhymix\Modules\Sociallogin\Install::getInstance()->moduleUpdate();
+		}
+		$this->same(true, DB::getInstance()->isTableExists('sociallogin_logs'));
+	}
+
 	/** Apple의 POST에는 세션 쿠키가 없으므로, 결과를 보관하고 GET으로 다시 이동시킨다. */
 	public function testAppleRelay(): void
 	{
@@ -273,11 +339,24 @@ class HttpFlowTest extends TestCase
 		$this->ok(!str_contains($response->location, 'secret-code'), '인증 코드를 주소에 노출하지 않는다');
 		$this->same(false, $response->set_cookie, '기존 세션 쿠키를 덮어쓰지 않는다');
 
-		foreach (['state 없음' => ['code' => 'c'], '너무 긴 값' => ['code' => str_repeat('a', 4097), 'state' => 's'], '배열' => ['code' => ['c'], 'state' => 's']] as $label => $post)
+		foreach (['state 없음' => ['code' => 'c'], '너무 긴 값' => ['code' => str_repeat('a', 4097), 'state' => 's'], '배열' => ['code' => ['c'], 'state' => 's'], '너무 긴 오류' => ['state' => 's', 'error' => str_repeat('a', 101)]] as $label => $post)
 		{
 			$cookies = [];
 			$this->ok(WebServer::request($url, $cookies, $post)->status !== 303, "{$label}: 거부해야 한다");
 		}
+		$cookies = [];
+		$this->same(303, WebServer::request($url, $cookies, ['state' => 's', 'error' => str_repeat('a', 100)])->status, '100바이트까지는 허용한다');
+
+		// 로그인을 시작한 브라우저에서 취소한 경우
+		Fixture::config(['apple_client_id' => 'a', 'apple_team_id' => 'TEAM', 'apple_file_key' => 'KEYID', 'apple_file_path' => self::$_dir . '/key.pem']);
+		$browser = [];
+		parse_str(strval(parse_url($this->_get('dispSocialloginConnectSns', $browser, ['service' => 'apple', 'type' => 'login'])->location, PHP_URL_QUERY)), $query);
+		$cookies = [];
+		$response = WebServer::request($url, $cookies, ['state' => $query['state'] ?? '', 'error' => 'user_cancelled_authorize'], ['Origin: https://appleid.apple.com', 'Sec-Fetch-Site: cross-site']);
+		$this->ok($response->status === 303 && !str_contains($response->location, 'user_cancelled_authorize'), "{$response->status} {$response->location}");
+		$body = WebServer::request($response->location, $browser)->body;
+		$this->ok(str_contains($body, lang('sociallogin.msg_apple_access_denied')), '취소했다고 안내한다');
+		$this->same([['auth_request', 'apple', '', ''], ['login', 'apple', 'cancel', 'user_cancelled_authorize']], Fixture::logs());
 	}
 
 	/** Apple 서버는 쿠키와 CSRF 토큰 없이 JSON을 보낸다. */
@@ -329,6 +408,11 @@ class HttpFlowTest extends TestCase
 		$this->ok(!str_contains($this->_get('dispSocialloginAdminSnsList', $cookies, ['module' => 'admin'])->body, '메일 전달 꺼짐'), '메일 전달이 켜진 회원');
 		DB::getInstance()->query("UPDATE `sociallogin` SET email_forwarding = 'N' WHERE service_id = 'admin-sns'");
 		$this->ok(str_contains($this->_get('dispSocialloginAdminSnsList', $cookies, ['module' => 'admin'])->body, '메일 전달 꺼짐'), '메일 전달이 꺼진 회원');
+
+		DB::getInstance()->query("INSERT INTO `sociallogin_logs` (category, service, result, error_code, content, ipaddress, regdate) VALUES ('login', 'naver', 'cancel', '<b>code</b>', '취소 기록', '127.0.0.1', '2020-01-02 03:04:05')");
+		$body = $this->_get('dispSocialloginAdminLogRecord', $cookies, ['module' => 'admin', 'search_service' => 'naver', 'search_result' => 'cancel'])->body;
+		$this->ok(preg_match('!<option value="naver"[^>]*selected!', $body) && preg_match('!<option value="cancel"[^>]*selected!', $body), '서비스와 결과 검색 조건을 표시한다');
+		$this->ok(str_contains($body, '<span class="sla-badge is-neutral">취소</span>') && str_contains($body, '&lt;b&gt;code&lt;/b&gt;') && str_contains($body, '취소 기록') && str_contains($body, '<td>2020-01-02 03:04:05</td>'), '비회원의 기록과 오류 코드를 이스케이프하여 표시한다');
 
 		// 목록의 회원과 서비스를 눌러 조회하면 검색창에도 조건이 표시되어야 한다
 		$body = $this->_get('dispSocialloginAdminSnsList', $cookies, ['module' => 'admin', 'service' => 'oidc', 'search_target' => 'member_srl', 'search_keyword' => '4321'])->body;

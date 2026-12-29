@@ -53,22 +53,18 @@ class Twitter extends Base
 		// 위변조 체크
 		if (\Context::get('state') !== $_SESSION['sociallogin_auth']['state'])
 		{
-			return new \BaseObject(-1, 'msg_invalid_request');
+			return $this->_createError('msg_invalid_request', 'invalid_state');
 		}
 
 		// 사용자가 동의를 취소했거나 X에서 오류를 반환한 경우
-		if ($error = \Context::get('error'))
+		if ($error = $this->_getCallbackError())
 		{
-			if ($error === 'access_denied')
-			{
-				return new \BaseObject(-1, lang('sociallogin.msg_twitter_access_denied'));
-			}
-			return new \BaseObject(-1, sprintf(lang('sociallogin.msg_twitter_api_error'), preg_replace('/[^a-zA-Z0-9_]/', '', strval($error))));
+			return $error;
 		}
 
 		if (!\Context::get('code') || empty($_SESSION['sociallogin_auth']['code_verifier']))
 		{
-			return new \BaseObject(-1, 'msg_invalid_request');
+			return $this->_createError('msg_invalid_request', 'invalid_request');
 		}
 
 		// API 요청 : 엑세스 토큰
@@ -82,7 +78,7 @@ class Twitter extends Base
 		// 토큰 발급 실패
 		if (empty($token->access_token))
 		{
-			return new \BaseObject(-1, sprintf(lang('sociallogin.msg_twitter_api_error'), preg_replace('/[^a-zA-Z0-9_]/', '', strval($token->error ?? 'token'))));
+			return $this->_createError(sprintf(lang('sociallogin.msg_twitter_api_error'), preg_replace('/[^a-zA-Z0-9_]/', '', strval($token->error ?? 'token'))), $this->lastErrorCode, 'token_error');
 		}
 
 		// 토큰 삽입
@@ -100,7 +96,7 @@ class Twitter extends Base
 		// 토큰 체크
 		if (!$token = \Rhymix\Modules\Sociallogin\Base::getDriverAuthData('twitter')->token['access'])
 		{
-			return new \BaseObject(-1, 'msg_errer_api_connect');
+			return $this->_createError('msg_errer_api_connect', 'token_error');
 		}
 
 		// API 요청 : 프로필 (API v2)
@@ -129,7 +125,7 @@ class Twitter extends Base
 			{
 				$this->revokeToken($token);
 
-				return new \BaseObject(-1, sprintf(\Context::getLang('msg_not_sns_follower_count'), $this->config->sns_follower_count));
+				return $this->_createError(sprintf(\Context::getLang('msg_not_sns_follower_count'), $this->config->sns_follower_count), 'msg_not_sns_follower_count');
 			}
 		}
 
@@ -219,12 +215,12 @@ class Twitter extends Base
 		$type = basename(strval($error->type ?? ''));
 		if ($type === 'user-suspended' || stripos(strval($error->detail ?? ''), 'has been suspended') !== false)
 		{
-			return new \BaseObject(-1, 'msg_sns_suspended_account');
+			return $this->_createError('msg_sns_suspended_account', 'msg_sns_suspended_account');
 		}
 
 		// 오류 종류가 없으면 상태 코드로, 응답 자체가 없으면 연결 오류로 표시
 		$code = ($type && $type !== 'about:blank') ? $type : ($error->status ?? $result->status ?? 'connection');
-		return new \BaseObject(-1, sprintf(lang('sociallogin.msg_twitter_api_error'), preg_replace('/[^a-zA-Z0-9_-]/', '', strval($code))));
+		return $this->_createError(sprintf(lang('sociallogin.msg_twitter_api_error'), preg_replace('/[^a-zA-Z0-9_-]/', '', strval($code))), $code === 'connection' ? '' : $code, 'profile_error');
 	}
 
 	/**

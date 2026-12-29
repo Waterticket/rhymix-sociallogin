@@ -157,4 +157,31 @@ class AppleDriverTest extends TestCase
 		Base::getDriver('apple')->revokeMemberToken((object)['access_token' => 'a', 'refresh_token' => 'r']);
 		$this->same('r', MockHttp::sent(self::REVOKE_URL)[0]->body['token']);
 	}
+
+	public function testLogResult(): void
+	{
+		foreach ([
+			['cancel', 'user_cancelled_authorize', ['code' => '', 'error' => 'user_cancelled_authorize']],
+			['error', 'invalid_scope', ['code' => '', 'error' => 'invalid_scope']],
+			['error', 'provider_error', ['code' => '', 'error' => '<b>x</b>']],
+			['error', 'invalid_state', ['state' => 'other', 'error' => 'user_cancelled_authorize']],
+			['error', 'invalid_request', ['code' => '']],
+		] as [$result, $error_code, $response])
+		{
+			$this->failsWith($result, $error_code, fn() => $this->_authenticate([], $response), json_encode($response));
+		}
+		$this->rejects(fn() => $this->_authenticate([], ['code' => '', 'error' => 'user_cancelled_authorize']), 'msg_apple_access_denied');
+		$this->same([], MockHttp::sent(self::TOKEN_URL));
+
+		$this->failsWith('error', 'id_token_nonce', fn() => $this->_authenticate(['nonce' => 'x']), '다른 요청의 nonce');
+		$this->failsWith('error', 'token_error', fn() => $this->_authenticate(['aud' => 'other']), '다른 앱의 토큰');
+		$this->failsWith('error', 'token_error', fn() => Base::getDriver('apple')->getSNSUserInfo(), '토큰 없음');
+
+		// 토큰 발급을 거부한 이유
+		$this->_authenticate();
+		MockHttp::on('POST', self::TOKEN_URL, MockHttp::response(400, ['error' => 'invalid_client']));
+		Cache::set('sociallogin:apple_response:key-1', ['code' => 'c', 'state' => 'state-1', 'user' => '', 'error' => ''], 300, true);
+		$this->failsWith('error', 'invalid_client', fn() => Base::getDriver('apple')->authenticate());
+		$this->same('invalid_client', Base::getDriver('apple')->getLastError());
+	}
 }

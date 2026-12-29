@@ -122,7 +122,7 @@ class DriverTest extends TestCase
 
 	public function testUserCancelledOrProviderError(): void
 	{
-		foreach (['kakao' => 'msg_kakao_access_denied', 'twitter' => 'msg_twitter_access_denied'] as $service => $message)
+		foreach (['google' => 'msg_google_access_denied', 'naver' => 'msg_naver_access_denied', 'kakao' => 'msg_kakao_access_denied', 'twitter' => 'msg_twitter_access_denied'] as $service => $message)
 		{
 			Fixture::startAuth($service);
 			$this->_callback(['state' => 'state-1', 'error' => 'access_denied']);
@@ -352,5 +352,55 @@ class DriverTest extends TestCase
 			$this->same('', strval(Base::getDriver($service)->refreshToken('refresh-1')['access'] ?? ''), "{$service}: 새로고침 실패");
 			$this->same('new', Base::getDriver($service)->refreshToken('refresh-1')['access'], $service);
 		}
+	}
+
+	/** 사용자의 취소와 SNS의 오류를 모든 서비스에서 같은 방법으로 구분한다. */
+	public function testLogResult(): void
+	{
+		foreach (self::TOKEN_URLS as $service => $url)
+		{
+			$authenticate = function(array $vars) use ($service) {
+				Fixture::startAuth($service);
+				$this->_callback($vars);
+				return Base::getDriver($service)->authenticate();
+			};
+			foreach ([
+				['cancel', 'access_denied', ['state' => 'state-1', 'error' => 'access_denied']],
+				['error', 'server_error', ['state' => 'state-1', 'error' => 'server_error']],
+				['error', 'provider_error', ['state' => 'state-1', 'error' => '<script>alert(1)</script>']],
+				['error', 'provider_error', ['state' => 'state-1', 'error' => str_repeat('a', 65)]],
+				['error', 'provider_error', ['state' => 'state-1', 'error' => ['access_denied']]],
+				['error', 'invalid_state', ['state' => 'other', 'error' => 'access_denied']],
+				['error', 'invalid_state', ['error' => 'access_denied']],
+				['error', 'invalid_request', ['state' => 'state-1']],
+			] as [$result, $error_code, $vars])
+			{
+				$this->failsWith($result, $error_code, fn() => $authenticate($vars), $service . ' ' . json_encode($vars));
+			}
+
+			foreach ([['token_error', null], ['token_error', MockHttp::response(500, '<html>')], ['invalid_grant', MockHttp::response(400, ['error' => 'invalid_grant'])], ['token_error', MockHttp::response(400, ['error' => '잘못된 요청'])], ['token_error', ['access_token' => '']]] as [$error_code, $response])
+			{
+				MockHttp::on('POST', $url, $response);
+				$this->failsWith('error', $error_code, fn() => $authenticate(['code' => 'c', 'state' => 'state-1']), "{$service} 토큰");
+			}
+			$this->failsWith('error', 'profile_error', fn() => $this->_profile($service, null), "{$service} 프로필");
+		}
+
+		MockHttp::on('POST', self::TOKEN_URLS['kakao'], MockHttp::response(400, ['error' => 'invalid_client', 'error_code' => 'KOE006']));
+		Fixture::startAuth('kakao');
+		$this->_callback(['code' => 'c', 'state' => 'state-1']);
+		$this->failsWith('error', 'KOE006', fn() => Base::getDriver('kakao')->authenticate());
+		$this->failsWith('error', 'invalid_token', fn() => $this->_profile('google', MockHttp::response(401, ['error' => 'invalid_token'])));
+		$this->failsWith('error', 'msg_sns_suspended_account', fn() => $this->_profile('twitter', MockHttp::response(403, ['errors' => [['type' => 'https://api.x.com/2/problems/user-suspended']]])));
+		$this->failsWith('error', '429', fn() => $this->_profile('twitter', MockHttp::response(429, ['title' => 'x', 'type' => 'about:blank', 'status' => 429])));
+	}
+
+	public function testNormalizeErrorCode(): void
+	{
+		foreach (['KOE006' => 'KOE006', 'sociallogin.msg_x' => 'msg_x', '' => 'unknown_error', '취소' => 'unknown_error', "a\n" => 'unknown_error', '<b>' => 'unknown_error', 'two words' => 'unknown_error'] as $code => $expected)
+		{
+			$this->same($expected, Base::normalizeErrorCode($code), json_encode($code));
+		}
+		$this->same('unknown_error', Base::normalizeErrorCode(['x']));
 	}
 }

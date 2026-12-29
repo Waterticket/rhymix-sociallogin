@@ -52,9 +52,13 @@ class Fixture
 		{
 			$oDB->rollback();
 		}
-		foreach (['sociallogin', 'sociallogin_user', 'sociallogin_log', 'member_auth_log', 'member_auth_mail', 'member_auth_sms', 'member_agreed'] as $table)
+		foreach (['sociallogin', 'sociallogin_user', 'sociallogin_logs', 'member_auth_log', 'member_auth_mail', 'member_auth_sms', 'member_agreed'] as $table)
 		{
 			$oDB->query("DELETE FROM `{$table}`");
+		}
+		if ($oDB->isTableExists('sociallogin_log'))
+		{
+			$oDB->dropTable('sociallogin_log');
 		}
 		$oDB->query("DELETE FROM `module_config` WHERE module = 'spamfilter'");
 		$oDB->query("DELETE FROM `member` WHERE is_admin <> 'Y'");
@@ -232,6 +236,27 @@ class Fixture
 	public static function rows(string $query, array $args = []): array
 	{
 		return DB::getInstance()->query($query, $args)->fetchAll();
+	}
+
+	/** 예전 버전의 인증 기록 테이블을 기록 하나와 함께 만든다. cleanUp()에서 지운다. */
+	public static function legacyLogTable(): void
+	{
+		DB::getInstance()->createTable('', '<table name="sociallogin_log">
+			<column name="member_srl" type="number" size="11" notnull="notnull" default="0" index="idx_member_srl" />
+			<column name="category" type="varchar" size="40" notnull="notnull" index="idx_category" />
+			<column name="content" type="text" notnull="notnull" />
+			<column name="act" type="varchar" size="250" />
+			<column name="micro_time" type="varchar" size="40" notnull="notnull" />
+			<column name="ipaddress" type="varchar" size="128" notnull="notnull" index="idx_ipaddress" />
+			<column name="regdate" type="date" index="idx_regdate" />
+		</table>');
+		self::_insert('sociallogin_log', ['category' => 'login', 'content' => '예전 기록', 'micro_time' => '1', 'ipaddress' => '127.0.0.1', 'regdate' => '20200101000000']);
+	}
+
+	/** 인증 기록의 [분류, 서비스, 결과, 오류 코드] */
+	public static function logs(): array
+	{
+		return array_map('array_values', array_map('get_object_vars', self::rows('SELECT category, service, result, error_code FROM sociallogin_logs ORDER BY log_srl')));
 	}
 
 	public static function count(string $table, string $where = '1 = 1', array $args = []): int

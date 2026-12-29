@@ -72,6 +72,7 @@
 		<action name="procSocialloginAdminCompleteSetupStep" class="Controllers\Admin" />
 		<action name="procSocialloginAdminDeleteUnneededData" class="Controllers\Admin" />
 		<action name="procSocialloginAdminDeleteLogRecord" class="Controllers\Admin" />
+		<action name="procSocialloginAdminDropLegacyLogTable" class="Controllers\Admin" />
 		<action name="procSocialloginAdminMigration" class="Controllers\Admin" />
 	</actions>
 	<menus>

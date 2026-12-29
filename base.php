@@ -7,6 +7,13 @@ use ModuleModel;
 
 class Base extends \ModuleObject
 {
+	/**
+	 * 인증 기록의 결과. 인증 요청처럼 아직 결과가 없는 기록은 비워 둠
+	 */
+	public const RESULT_SUCCESS = 'success';
+	public const RESULT_CANCEL = 'cancel';
+	public const RESULT_ERROR = 'error';
+
 	public static $config = null;
 
 	public static $default_services = array(
@@ -192,7 +199,18 @@ class Base extends \ModuleObject
 	}
 
 	/**
+	 * 인증 기록에 저장할 오류 코드로 변환. 번역된 문구처럼 코드가 아닌 값은 기본값으로 대신함
+	 */
+	public static function normalizeErrorCode($code, string $default = 'unknown_error'): string
+	{
+		$code = is_scalar($code) ? preg_replace('/^sociallogin\./', '', strval($code)) : '';
+		return preg_match('/^[a-zA-Z0-9_.-]{1,64}$/D', $code) ? $code : $default;
+	}
+
+	/**
 	 * @brief 로그기록
+	 *
+	 * 로그인, 등록, 재인증은 $info의 service, result, error_code를 저장하고, 나머지는 $act에 따라 정해진 값을 저장
 	 **/
 	public static function logRecord($act, $info = null)
 	{
@@ -208,23 +226,34 @@ class Base extends \ModuleObject
 			case 'procSocialloginSnsClear' :
 				$args->category = 'sns_clear';
 				$args->content = sprintf(lang('sns_connect_clear'), $info->sns);
+				$args->service = $info->sns;
+				$args->result = self::RESULT_SUCCESS;
 				break;
 
 			case 'procSocialloginAppleNotification' :
 				$args->category = 'sns_notification';
 				$args->content = sprintf(lang('sociallogin.sns_connect_notification'), $info->sns, lang('sociallogin.apple_event_' . $info->type));
 				$args->member_srl = $info->member_srl;
+				$args->service = $info->sns;
+				$args->result = self::RESULT_SUCCESS;
 				break;
 
 			case 'dispSocialloginConnectSns' :
 				$args->category = 'auth_request';
 				$args->content = sprintf(lang('sns_connect_auth_request'), $info->sns);
+				$args->service = $info->sns;
 				break;
 
 			case 'procSocialloginCallback' :
 			case 'procSocialloginGoogleOneTap' :
-				$args->category = $info->type;
-
+				// 알 수 없는 타입은 아래에서 unknown으로 기록
+				$args->category = in_array($info->type, ['register', 'login', 'recheck'], true) ? $info->type : null;
+				$args->service = $info->service ?? null;
+				$args->result = $info->result ?? null;
+				if (in_array($args->result, [self::RESULT_CANCEL, self::RESULT_ERROR], true))
+				{
+					$args->error_code = self::normalizeErrorCode($info->error_code ?? '');
+				}
 
 				if ($info->type == 'register')
 				{
@@ -245,7 +274,9 @@ class Base extends \ModuleObject
 				break;
 
 			case 'delete_member' :
+				// 여러 서비스가 연결되어 있을 수 있으므로 서비스는 비워 두고 내용에만 표시
 				$args->category = 'delete_member';
+				$args->result = self::RESULT_SUCCESS;
 
 				if (!empty($info->nick_name))
 				{
@@ -265,9 +296,11 @@ class Base extends \ModuleObject
 			$args->content = sprintf('%s (act : %s)', Context::getLang('unknown'), $act);
 		}
 
-		$args->act = $act;
-		$args->micro_time = microtime(true);
-		$args->member_srl ??= Context::get('logged_info')->member_srl ?? null;
+		$args->act = $act ?? '';
+		$args->member_srl ??= Context::get('logged_info')->member_srl ?? 0;
+		$args->service ??= '';
+		$args->result ??= '';
+		$args->error_code ??= '';
 
 		executeQuery('sociallogin.insertLogRecord', $args);
 	}

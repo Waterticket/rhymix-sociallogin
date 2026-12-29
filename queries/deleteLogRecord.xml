@@ -1,8 +1,8 @@
 <query id="deleteLogRecord" action="delete">
 	<tables>
-		<table name="sociallogin_log" />
+		<table name="sociallogin_logs" />
 	</tables>
 	<conditions>
-		<condition operation="equal" column="regdate" var="regdate" filter="number" />
+		<condition operation="equal" column="log_srl" var="log_srl" filter="number" />
 	</conditions>
 </query>

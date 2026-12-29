@@ -147,12 +147,12 @@ class Oidc extends Base
 		$auth = $_SESSION['sociallogin_auth'];
 		if (empty($auth['state']) || empty($auth['nonce']) || !hash_equals($auth['state'], $response['state']))
 		{
-			return new BaseObject(-1, 'msg_invalid_request');
+			return $this->_createError('msg_invalid_request', 'invalid_state');
 		}
 
 		if ($response['error'] === 'access_denied')
 		{
-			return new BaseObject(-1, 'sociallogin.msg_oidc_access_denied');
+			return $this->_createCancel('sociallogin.msg_oidc_access_denied');
 		}
 
 		try
@@ -213,7 +213,7 @@ class Oidc extends Base
 		$access_token = SocialloginBase::getDriverAuthData($this->service)->token['access'] ?? '';
 		if (!$this->claims || !$access_token)
 		{
-			return new BaseObject(-1, 'msg_errer_api_connect');
+			return $this->_createError('msg_errer_api_connect', 'token_error');
 		}
 
 		// 제공자가 차단한 계정을 걸러낼 수 있도록 UserInfo 조회에 실패하면 로그인을 중단
@@ -467,6 +467,14 @@ class Oidc extends Base
 	{
 		trigger_error('OIDC login failed (' . $this->service . '): ' . $e->getMessage(), E_USER_WARNING);
 
-		return new BaseObject(-1, sprintf(lang('sociallogin.msg_oidc_api_error'), $e instanceof Exception ? (str_starts_with($e->getMessage(), 'sociallogin.') ? lang($e->getMessage()) : $e->getMessage()) : 'id_token'));
+		$code = $e instanceof Exception ? $e->getMessage() : 'id_token';
+		return $this->_createError(sprintf(lang('sociallogin.msg_oidc_api_error'), str_starts_with($code, 'sociallogin.') ? lang($code) : $code), match ($code)
+		{
+			'code' => 'invalid_request',
+			'iss' => 'invalid_issuer',
+			'token' => 'token_error',
+			'userinfo' => 'profile_error',
+			default => $code,
+		});
 	}
 }

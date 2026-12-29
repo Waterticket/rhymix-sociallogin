@@ -48,8 +48,9 @@ class AppleNotificationTest extends TestCase
 			$this->same(200, $this->_send(Idp::sign($this->_claims($type))));
 			$this->same([$expected, 'r'], [$this->_link()->email_forwarding, $this->_link()->refresh_token], $type);
 		}
-		$logs = Fixture::rows('SELECT * FROM sociallogin_log');
+		$logs = Fixture::rows('SELECT * FROM sociallogin_logs');
 		$this->same([2, 'sns_notification', $this->_member_srl], [count($logs), $logs[0]->category, (int)$logs[0]->member_srl]);
+		$this->same(array_fill(0, 2, ['sns_notification', 'apple', 'success', '']), Fixture::logs());
 		$this->ok(str_contains($logs[0]->content, '메일 전달 꺼짐'), $logs[0]->content);
 	}
 
@@ -76,8 +77,8 @@ class AppleNotificationTest extends TestCase
 				$this->same($allow_mailing, \MemberModel::getMemberInfoByMemberSrl($this->_member_srl)->allow_mailing, "{$label}: 회원 정보 캐시");
 			}
 		}
-		$this->same(1, Fixture::count('sociallogin_log', "content LIKE '%메일 수신을 해제함%'"));
-		$this->same(1, Fixture::count('sociallogin_log', "content LIKE '%메일 수신을 다시 허용함%'"));
+		$this->same(1, Fixture::count('sociallogin_logs', "content LIKE '%메일 수신을 해제함%'"));
+		$this->same(1, Fixture::count('sociallogin_logs', "content LIKE '%메일 수신을 다시 허용함%'"));
 	}
 
 	/** 연결이 남아 있어야 다시 동의한 회원이 기존 계정으로 로그인할 수 있다. */
@@ -139,7 +140,7 @@ class AppleNotificationTest extends TestCase
 	{
 		$this->same(200, $this->_send(Idp::sign($this->_claims('account-deleted', [], ['sub' => 'unknown']))), '모르는 사용자');
 		$this->same(200, $this->_send(Idp::sign($this->_claims('future-event'))), '모르는 이벤트');
-		$this->same([1, 0], [Fixture::count('sociallogin'), Fixture::count('sociallogin_log')]);
+		$this->same([1, 0], [Fixture::count('sociallogin'), Fixture::count('sociallogin_logs')]);
 	}
 
 	/** Apple의 공개키를 받지 못하면 알림을 처리한 것으로 응답하지 않는다. */

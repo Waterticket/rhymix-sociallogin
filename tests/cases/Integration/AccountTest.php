@@ -71,6 +71,7 @@ class AccountTest extends TestCase
 		$this->rejects(fn() => Fixture::google([], 'register'), 'msg_already_registed_sns', '다른 회원에게 연결된 SNS');
 		Fixture::link($this->_member, 'google', 'google-2');
 		$this->rejects(fn() => Fixture::google(['sub' => 'google-3'], 'register'), null, '이미 같은 서비스가 연결된 회원');
+		$this->same([['register', 'google', 'error', 'msg_already_registed_sns'], ['register', 'google', 'error', 'invalid_request']], Fixture::logs());
 		$this->same(['google-1', 'google-2'], array_column(Fixture::rows('SELECT service_id FROM sociallogin ORDER BY service_id'), 'service_id'));
 	}
 
@@ -105,7 +106,9 @@ class AccountTest extends TestCase
 			$this->rejects(fn() => Fixture::google(['sub' => $id], 'recheck'), 'msg_invalid_sns_account', $id);
 			$this->ok(!isset($_SESSION['rechecked_password_step']), "{$id}: 인증된 상태가 되면 안 된다");
 		}
+		$this->same(array_fill(0, 2, ['recheck', 'google', 'error', 'msg_invalid_sns_account']), Fixture::logs());
 		Fixture::google([], 'recheck');
+		$this->same(['recheck', 'google', 'success', ''], Fixture::logs()[2]);
 		$this->same('VALIDATE_PASSWORD', $_SESSION['rechecked_password_step']);
 	}
 
@@ -153,6 +156,7 @@ class AccountTest extends TestCase
 
 		$clear('google');
 		$this->same([$other], array_map('intval', array_column(Fixture::rows('SELECT member_srl FROM sociallogin'), 'member_srl')), '자신의 연결만 해제한다');
+		$this->same([['sns_clear', 'google', 'success', '']], Fixture::logs());
 		$this->same('stored', MockHttp::sent(self::REVOKE)[0]->body['token'], '암호화한 토큰을 복원하여 파기한다');
 		$this->same(2, Fixture::count('sociallogin_user'), '재가입 확인용 ID는 남긴다');
 
@@ -226,7 +230,8 @@ class AccountTest extends TestCase
 		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('google', 'profile', ['sns_id' => 'admin-google']);
 		$this->ok(\MemberController::getInstance()->deleteMember($this->_member)->toBool(), '삭제 성공');
 		$this->same(['member-token'], array_map(fn($request) => $request->body['token'], MockHttp::sent(self::REVOKE)));
-		$this->same([0, 1], [Fixture::count('sociallogin'), Fixture::count('sociallogin_log', "category = 'delete_member'")], '지원이 끝난 서비스의 연결도 지운다');
+		$this->same([0, 1], [Fixture::count('sociallogin'), Fixture::count('sociallogin_logs', "category = 'delete_member'")], '지원이 끝난 서비스의 연결도 지운다');
+		$this->same([['delete_member', '', 'success', '']], Fixture::logs(), '여러 서비스가 연결될 수 있으므로 서비스는 비워 둔다');
 	}
 
 	// ---- 비밀번호와 추가 정보 ----

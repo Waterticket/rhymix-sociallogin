@@ -103,10 +103,10 @@ class Apple extends Base
 	public function relayResponse(): void
 	{
 		$response = [];
-		foreach (['code', 'state', 'user'] as $name)
+		foreach (['code' => 4096, 'state' => 4096, 'user' => 4096, 'error' => 100] as $name => $max_length)
 		{
 			$value = $_POST[$name] ?? '';
-			if (!is_string($value) || strlen($value) > 4096)
+			if (!is_string($value) || strlen($value) > $max_length)
 			{
 				throw new \Rhymix\Framework\Exceptions\InvalidRequest;
 			}
@@ -145,20 +145,50 @@ class Apple extends Base
 
 		// 위변조 체크
 		$auth = $_SESSION['sociallogin_auth'];
-		if (empty($response['code']) || empty($auth['nonce']) || !hash_equals($auth['state'], $response['state']))
+		if (empty($response['state']) || empty($auth['nonce']) || !hash_equals($auth['state'], $response['state']))
 		{
-			return new \BaseObject(-1, 'msg_invalid_request');
+			return $this->_createError('msg_invalid_request', 'invalid_state');
 		}
 
-		$token = $this->getProvider()->getAccessToken('authorization_code', [
-			'code' => $response['code'],
-		]);
+		// 사용자가 로그인을 취소했거나 Apple에서 오류를 반환한 경우
+		$error = $response['error'] ?? '';
+		if ($error === 'user_cancelled_authorize')
+		{
+			return $this->_createCancel(lang('sociallogin.msg_apple_access_denied'), $error);
+		}
+		if ($error !== '')
+		{
+			$error_code = \Rhymix\Modules\Sociallogin\Base::normalizeErrorCode($error, 'provider_error');
+			return $this->_createError(sprintf(lang('sociallogin.msg_apple_api_error'), $error_code), $error_code);
+		}
+
+		if ($response['code'] === '')
+		{
+			return $this->_createError('msg_invalid_request', 'invalid_request');
+		}
+
+		try
+		{
+			$token = $this->getProvider()->getAccessToken('authorization_code', [
+				'code' => $response['code'],
+			]);
+		}
+		catch (\Throwable $e)
+		{
+			$this->lastErrorCode = '';
+			if ($e instanceof \League\OAuth2\Client\Provider\Exception\IdentityProviderException && $e->getResponseBody() instanceof \Psr\Http\Message\ResponseInterface)
+			{
+				$this->_recordError($e->getResponseBody());
+			}
+			$this->lastError = mb_substr($e->getMessage(), 0, 300);
+			return $this->_createError('msg_errer_api_connect', $this->lastErrorCode, 'token_error');
+		}
 
 		// ID 토큰 재사용 체크 (서명, iss, aud, exp는 라이브러리에서 검증)
 		$nonce = $token->getTokenPayload()['nonce'] ?? null;
 		if (!is_string($nonce) || !hash_equals($auth['nonce'], $nonce))
 		{
-			return new \BaseObject(-1, 'msg_invalid_request');
+			return $this->_createError('msg_invalid_request', 'id_token_nonce');
 		}
 
 		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('apple', 'token', [
@@ -177,7 +207,7 @@ class Apple extends Base
 		// 인증하기 전에는 기본값(배열)이 들어 있음
 		if (!is_object($this->token))
 		{
-			return new \BaseObject(-1, 'msg_errer_api_connect');
+			return $this->_createError('msg_errer_api_connect', 'token_error');
 		}
 
 		$id = $this->token->getResourceOwnerId();

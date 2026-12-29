@@ -220,4 +220,35 @@ class OidcDriverTest extends TestCase
 		MockHttp::on('GET', Idp::ISSUER . '/jwks', null);
 		$this->same('invalid', Base::getDriver('oidc')->checkCredentials(), '서명키를 받을 수 없으면 로그인할 수 없다');
 	}
+
+	public function testLogResult(): void
+	{
+		Idp::mock();
+		Fixture::startAuth('oidc');
+		foreach ([
+			['cancel', 'access_denied', ['error' => 'access_denied']],
+			['error', 'invalid_state', ['error' => 'access_denied', 'state' => 'other']],
+			['error', 'login_required', ['error' => 'login_required']],
+			['error', 'invalid_request', ['code' => '']],
+			['error', 'invalid_issuer', ['iss' => 'https://evil.test']],
+		] as [$result, $error_code, $vars])
+		{
+			$this->failsWith($result, $error_code, fn() => $this->_authenticate($vars), json_encode($vars));
+		}
+		foreach ([['token_error', null], ['invalid_grant', MockHttp::response(400, ['error' => 'invalid_grant'])], ['id_token', ['access_token' => 'a', 'id_token' => 'x.y.z']]] as [$error_code, $response])
+		{
+			MockHttp::on('POST', Idp::ISSUER . '/token', $response);
+			$this->failsWith('error', $error_code, fn() => $this->_authenticate());
+		}
+
+		Idp::mock();
+		MockHttp::on('GET', Idp::ISSUER . '/userinfo', null);
+		$this->_authenticate();
+		$this->failsWith('error', 'profile_error', fn() => Base::getDriver('oidc')->getSNSUserInfo());
+
+		\Rhymix\Framework\Cache::clearAll();
+		MockHttp::on('GET', Idp::ISSUER . '/.well-known/openid-configuration', null);
+		$this->failsWith('error', 'msg_oidc_discovery_failed', fn() => $this->_authenticate());
+		$this->logged('OIDC login failed');
+	}
 }

@@ -38,21 +38,21 @@ GitHub에서는 push와 pull request마다 `.github/workflows/test.yml`이 PHP 8
 | `Unit/ConfigTest` | 설정이 비어 있거나 알 수 없는 서비스가 들어 있어도 안전한가, 상태를 바꾸는 액션은 POST만 받는가 |
 | `Unit/SocialLoginTest` | 외부 레이아웃에 공개한 메소드의 이름과 반환값이 유지되는가, 사용할 수 없는 서비스의 버튼을 숨기는가, Blade와 XE 템플릿에서 안내한 방법대로 출력되는가 |
 | `Unit/TokenTest` | 토큰을 암호화해 되돌릴 수 있는가, 손상된 토큰을 빈 값으로 처리하는가 |
-| `Unit/DriverTest` | Google·네이버·카카오·X의 인증 주소, 위조된 콜백, 사용자 취소, 비정상 응답, 인증되지 않은 이메일 |
+| `Unit/DriverTest` | Google·네이버·카카오·X의 인증 주소, 위조된 콜백, 사용자 취소와 오류의 구분, 비정상 응답, 인증되지 않은 이메일 |
 | `Unit/AppleDriverTest` | 위조된 응답과 ID 토큰, 보관한 응답의 재사용, 키 파일이 없을 때의 처리 |
 | `Unit/OidcProviderTest` | 위험한 설정값, Discovery와 JWKS 응답의 검증과 캐시, 시크릿 보관, 아이콘 업로드 |
 | `Unit/OidcIdTokenTest` | 알고리즘·서명·발급자·대상·만료·nonce를 위조한 ID 토큰, 서명 키 교체 |
 | `Unit/OidcDriverTest` | 토큰 재사용, 다른 사용자의 UserInfo, 프로필 값 정리, 내부망 주소의 프로필 이미지 |
-| `Integration/InstallTest` | 설치와 업데이트가 데이터를 잃지 않는가, 오래된 기록만 정리하는가 |
+| `Integration/InstallTest` | 설치와 업데이트가 데이터를 잃지 않는가, 새 인증 기록 테이블을 만들 때 예전 테이블을 그대로 두는가, 오래된 기록만 정리하는가 |
 | `Integration/SignupTest` | 기존 회원의 이메일로 계정을 가로챌 수 없는가, 약관·필수 항목·캡챠를 건너뛸 수 없는가, 요청을 고쳐 SNS에서 받은 값을 바꿀 수 없는가 |
 | `Integration/EmailCodeTest` | 이메일 인증번호의 시도 횟수, 만료, 재발송 제한 |
 | `Integration/PhoneCodeTest` | 문자로 인증한 번호로만 가입되는가, 가입 시 전화번호 인증을 끄면 SNS에서 받은 번호를 인증된 것으로 처리하는가, 사용 중인 번호를 안내하는가, 회원 설정이 꺼져 있으면 적용되지 않는가 |
-| `Integration/LoginTest` | 다른 회원으로 로그인되지 않는가, 차단된 회원과 위조·재사용된 콜백을 거부하는가 |
+| `Integration/LoginTest` | 다른 회원으로 로그인되지 않는가, 차단된 회원과 위조·재사용된 콜백을 거부하는가, 서비스·결과·오류 코드를 기록하는가 |
 | `Integration/GoogleOneTapTest` | 위조·재사용된 One Tap 토큰을 거부하는가, 기존 연결·가입 절차와 저장된 토큰을 그대로 유지하는가 |
 | `Integration/AppleNotificationTest` | 위조된 Apple 계정 변경 알림을 거부하는가, 예전 알림으로 새 연결을 지울 수 없는가, 회원을 삭제하지 않는가 |
 | `Integration/AccountTest` | 본인 확인 없이 연결·탈퇴·비밀번호 변경을 할 수 없는가, 마지막 로그인 수단을 지우지 않는가 |
-| `Integration/AdminTest` | 서비스 저장·삭제, 연결 테스트가 회원 정보를 바꾸지 않는가, Apple 키 파일의 노출 검사 |
-| `Integration/HttpFlowTest` | 웹서버에 실제 요청을 보내 가입부터 로그인까지 확인. CSRF, 관리자 권한, 세션 교체, Apple의 POST 응답, 화면 출력, 최근 로그인한 서비스의 쿠키 |
+| `Integration/AdminTest` | 서비스 저장·삭제, 연결 테스트가 회원 정보를 바꾸지 않는가, Apple 키 파일의 노출 검사, 인증 기록의 검색과 삭제, 예전 인증 기록 테이블 삭제 |
+| `Integration/HttpFlowTest` | 웹서버에 실제 요청을 보내 가입부터 로그인까지 확인. CSRF, 관리자 권한, 세션 교체, Apple의 POST 응답, 화면 출력, 예전 인증 기록 테이블의 안내, 최근 로그인한 서비스의 쿠키 |
 
 모든 테스트에서 다음도 함께 확인합니다.
 

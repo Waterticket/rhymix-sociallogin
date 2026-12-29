@@ -64,7 +64,7 @@ class Install extends Base
 				return true;
 			}
 		}
-		return count(self::_getTablesToWiden()) > 0 || !DB::getInstance()->isColumnExists('sociallogin', 'email_forwarding') || !Models\LogCleaner::isSynced();
+		return count(self::_getTablesToWiden()) > 0 || !DB::getInstance()->isColumnExists('sociallogin', 'email_forwarding') || !DB::getInstance()->isTableExists('sociallogin_logs') || !Models\LogCleaner::isSynced();
 	}
 
 	public function moduleUpdate()
@@ -97,6 +97,16 @@ class Install extends Base
 		if (!DB::getInstance()->isColumnExists('sociallogin', 'email_forwarding'))
 		{
 			$output = DB::getInstance()->addColumn('sociallogin', 'email_forwarding', 'char', 1, null, false, 'refresh_token');
+			if (!$output->toBool())
+			{
+				return $output;
+			}
+		}
+
+		// 인증 기록 테이블. 예전 테이블(sociallogin_log)은 변경하거나 삭제하지 않으며, 관리자가 직접 삭제할 수 있음
+		if (!DB::getInstance()->isTableExists('sociallogin_logs'))
+		{
+			$output = DB::getInstance()->createTable($this->module_path . 'schemas/sociallogin_logs.xml');
 			if (!$output->toBool())
 			{
 				return $output;

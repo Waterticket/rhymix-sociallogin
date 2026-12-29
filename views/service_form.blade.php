@@ -6,6 +6,7 @@
 @include('_header')
 
 <div class="sl-admin">
+	@include('_legacy_log_notice')
 	<div class="sla-title sla-form-title">
 		@include('_icon', ['service' => $service_key])
 		<h2>{{ $service_title }} {{ $is_new ? $lang->cmd_add_service : $lang->cmd_edit_service }}</h2>

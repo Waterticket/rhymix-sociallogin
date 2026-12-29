@@ -40,7 +40,7 @@ class SignupTest extends TestCase
 		{
 			$this->ok(!isset($_SESSION[$key]), "세션에 {$key}가 남으면 안 된다");
 		}
-		$this->same(1, Fixture::count('sociallogin_log', "category = 'login'"), '인증 기록');
+		$this->same([['login', 'google', 'success', '']], Fixture::logs(), '인증 기록');
 	}
 
 	/** 가입하면서 세션을 비워도 보고 있던 메뉴로 돌아가야 한다. */
@@ -101,6 +101,7 @@ class SignupTest extends TestCase
 		$this->rejects(fn() => Fixture::google(), 'msg_can_not_sns_login_by_email');
 		$this->same([1, 0, 0], [Fixture::memberCount(), Fixture::count('sociallogin'), Session::getMemberSrl()]);
 		$this->ok($member_srl > 0, '기존 회원');
+		$this->same([['login', 'google', 'error', 'msg_can_not_sns_login_by_email']], Fixture::logs(), '거부한 이유를 기록한다');
 	}
 
 	public function testDuplicateNickname(): void

@@ -1,6 +1,7 @@
 @include('_header')
 
 <div class="sl-admin">
+	@include('_legacy_log_notice')
 	<div class="sla-toolbar">
 		<form action="./" method="get" class="sla-search" no-error-return-url="true">
 			<input type="hidden" name="module" value="admin" />

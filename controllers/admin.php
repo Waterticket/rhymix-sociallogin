@@ -24,6 +24,8 @@ class Admin extends Base
 		Context::set('config', self::getConfig());
 		// 마이그레이션 탭은 가져올 소셜XE 테이블이 있을 때만 표시
 		Context::set('exists_socialxe', DB::getInstance()->isTableExists('socialxe'));
+		// 더 이상 사용하지 않는 예전 인증 기록 테이블이 있으면 삭제할 수 있도록 안내
+		Context::set('exists_legacy_log_table', DB::getInstance()->isTableExists('sociallogin_log'));
 
 		// 라이믹스 큐로 자동삭제할 수 없는 경우에만 관리자 페이지에 접속할 때 삭제
 		if (!LogCleaner::isNeeded() || !LogCleaner::isSynced())
@@ -143,7 +145,7 @@ class Admin extends Base
 
 	function dispSocialloginAdminLogRecord()
 	{
-		Context::set('category_list', array(
+		$category_list = array(
 			'auth_request',
 			'register',
 			'sns_clear',
@@ -153,7 +155,8 @@ class Admin extends Base
 			'linkage',
 			'delete_member',
 			'unknown'
-		));
+		);
+		Context::set('category_list', $category_list);
 
 		$search_option = array(
 			'nick_name',
@@ -171,15 +174,29 @@ class Admin extends Base
 		}
 
 		$args->page = Context::get('page');
-		$args->category = Context::get('search_category');
+
+		// 삭제한 서비스의 기록도 조회할 수 있도록 실제 기록에 있는 서비스를 표시
+		$log_service_list = array_values(array_filter(array_column(executeQueryArray('sociallogin.getLogServices')->data ?: [], 'service')));
+		$log_result_list = array(self::RESULT_SUCCESS, self::RESULT_CANCEL, self::RESULT_ERROR);
+		Context::set('log_service_list', $log_service_list);
+		Context::set('log_result_list', $log_result_list);
+
+		// 목록에 없는 값은 검색 조건과 화면에서 모두 제외
+		$args->category = in_array(Context::get('search_category'), $category_list, true) ? Context::get('search_category') : '';
+		$args->service = in_array(Context::get('search_service'), $log_service_list, true) ? Context::get('search_service') : '';
+		$args->result = in_array(Context::get('search_result'), $log_result_list, true) ? Context::get('search_result') : '';
+		Context::set('search_category', $args->category);
+		Context::set('search_service', $args->service);
+		Context::set('search_result', $args->result);
 
 		$output = executeQuery('sociallogin.getLogRecordList', $args);
 
-		Context::set('total_count', $output->page_navigation->total_count);
-		Context::set('total_page', $output->page_navigation->total_page);
-		Context::set('page', $output->page);
-		Context::set('log_record_list', $output->data);
-		Context::set('page_navigation', $output->page_navigation);
+		// 업데이트하기 전에는 테이블이 없어 결과도 없음
+		Context::set('total_count', $output->page_navigation->total_count ?? 0);
+		Context::set('total_page', $output->page_navigation->total_page ?? 0);
+		Context::set('page', $output->page ?? 1);
+		Context::set('log_record_list', $output->data ?? []);
+		Context::set('page_navigation', $output->page_navigation ?? null);
 
 		$this->setTemplateFile('log_record');
 	}
@@ -863,11 +880,17 @@ class Admin extends Base
 
 	function procSocialloginAdminDeleteLogRecord()
 	{
-		$args = new \stdClass;
-
-		if (Context::get('date_srl'))
+		// 조건이 없으면 모든 기록이 삭제되므로, all이나 올바른 번호가 아니면 거부
+		$log_srl = Context::get('log_srl');
+		if (!is_scalar($log_srl) || !preg_match('/^(?:all|[1-9][0-9]{0,17})$/D', strval($log_srl)))
 		{
-			$args->regdate = Context::get('date_srl');
+			throw new \Rhymix\Framework\Exceptions\InvalidRequest;
+		}
+
+		$args = new \stdClass;
+		if ($log_srl !== 'all')
+		{
+			$args->log_srl = $log_srl;
 		}
 
 		$output = executeQuery('sociallogin.deleteLogRecord', $args);
@@ -879,6 +902,28 @@ class Admin extends Base
 		$this->setMessage('success_deleted');
 
 		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', 'dispSocialloginAdminLogRecord'));
+	}
+
+	/**
+	 * 더 이상 사용하지 않는 예전 인증 기록 테이블을 삭제. 관리자가 안내에서 확인한 경우에만 실행
+	 */
+	function procSocialloginAdminDropLegacyLogTable()
+	{
+		// 버튼을 두 번 누른 경우에도 오류 없이 이미 삭제되었다고 안내
+		$this->setMessage('sociallogin.msg_legacy_log_table_not_exists');
+		if (DB::getInstance()->isTableExists('sociallogin_log'))
+		{
+			$output = DB::getInstance()->dropTable('sociallogin_log');
+			if (!$output->toBool())
+			{
+				return $output;
+			}
+			$this->setMessage('sociallogin.msg_legacy_log_table_dropped');
+		}
+
+		// 서비스 화면은 서비스를 지정해야 열 수 있으므로 상단 탭의 화면으로만 이동
+		$return_act = Context::get('return_act');
+		$this->setRedirectUrl(getNotEncodedUrl('', 'module', 'admin', 'act', in_array($return_act, ['dispSocialloginAdminSettingApi', 'dispSocialloginAdminSetting', 'dispSocialloginAdminLogRecord', 'dispSocialloginAdminSnsList', 'dispSocialloginAdminMigration'], true) ? $return_act : 'dispSocialloginAdminSetting'));
 	}
 
 	function procSocialloginAdminMigration()

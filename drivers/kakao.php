@@ -58,22 +58,18 @@ class Kakao extends Base
 		// 위변조 체크
 		if (\Context::get('state') !== $_SESSION['sociallogin_auth']['state'])
 		{
-			return new \BaseObject(-1, 'msg_invalid_request');
+			return $this->_createError('msg_invalid_request', 'invalid_state');
 		}
 
 		// 사용자가 동의를 취소했거나 카카오에서 오류를 반환한 경우
-		if ($error = \Context::get('error'))
+		if ($error = $this->_getCallbackError())
 		{
-			if ($error === 'access_denied')
-			{
-				return new \BaseObject(-1, lang('sociallogin.msg_kakao_access_denied'));
-			}
-			return new \BaseObject(-1, sprintf(lang('sociallogin.msg_kakao_api_error'), preg_replace('/[^a-zA-Z0-9_]/', '', strval($error))));
+			return $error;
 		}
 
 		if (!\Context::get('code'))
 		{
-			return new \BaseObject(-1, 'msg_invalid_request');
+			return $this->_createError('msg_invalid_request', 'invalid_request');
 		}
 
 		// API 요청 : 엑세스 토큰 (PKCE 적용 전에 시작한 로그인에는 code_verifier가 없으므로 생략)
@@ -87,7 +83,7 @@ class Kakao extends Base
 		// 토큰 발급 실패
 		if (empty($token['access_token']))
 		{
-			return new \BaseObject(-1, sprintf(lang('sociallogin.msg_kakao_api_error'), $token['error_code'] ?? 'token'));
+			return $this->_createError(sprintf(lang('sociallogin.msg_kakao_api_error'), $token['error_code'] ?? 'token'), $this->lastErrorCode, 'token_error');
 		}
 
 		// 토큰 삽입
@@ -109,7 +105,7 @@ class Kakao extends Base
 		$serviceAccessData = \Rhymix\Modules\Sociallogin\Base::getDriverAuthData('kakao');
 		if (!$serviceAccessData->token['access'])
 		{
-			return new \BaseObject(-1, 'msg_errer_api_connect');
+			return $this->_createError('msg_errer_api_connect', 'token_error');
 		}
 
 		// API 요청 : 프로필
@@ -123,7 +119,7 @@ class Kakao extends Base
 			{
 				// 일시적인 오류로 기존 회원의 카카오 연결이 해제되지 않도록 토큰을 비워 롤백(연결 해제)을 막음
 				\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('kakao', 'token', ['access' => '', 'refresh' => '']);
-				return new \BaseObject(-1, 'msg_errer_api_connect');
+				return $this->_createError('msg_errer_api_connect', $this->lastErrorCode, 'profile_error');
 			}
 		}
 

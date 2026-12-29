@@ -144,7 +144,7 @@ class LoginTest extends TestCase
 	{
 		$this->rejects(fn() => Fixture::google(['sub' => '']));
 		$this->same('google-access', MockHttp::sent('https://oauth2.googleapis.com/revoke')[0]->body['token']);
-		$this->same([0, 1], [Fixture::memberCount(), Fixture::count('sociallogin_log')]);
+		$this->same([0, 1], [Fixture::memberCount(), Fixture::count('sociallogin_logs')]);
 	}
 
 	public function testTokenStorage(): void
@@ -229,5 +229,61 @@ class LoginTest extends TestCase
 		$this->rejects($start, null, 'API 키가 없음');
 		Fixture::login(Fixture::member());
 		$this->rejects($start, 'already_logged');
+	}
+
+	public function testLogs(): void
+	{
+		$callback = fn(array $vars) => Fixture::call('Connect', 'procSocialloginCallback', $vars + ['service' => 'google', 'state' => 'state-1']);
+		$check = function(array $expected, string $label) {
+			$this->same([$expected], Fixture::logs(), $label);
+			DB::getInstance()->query('DELETE FROM sociallogin_logs');
+		};
+
+		$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 Chrome/140.0';
+		Fixture::call('User', 'dispSocialloginConnectSns', ['service' => 'google', 'type' => 'login']);
+		$regdate = Fixture::rows('SELECT regdate FROM sociallogin_logs')[0]->regdate;
+		$this->ok(preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', $regdate) && abs(time() - strtotime($regdate)) < 60, "기록한 시각: {$regdate}");
+		$check(['auth_request', 'google', '', ''], '인증 요청은 아직 결과가 없다');
+
+		$member_srl = $this->_member();
+		Fixture::google();
+		$check(['login', 'google', 'success', ''], '로그인');
+		$this->rejects(fn() => Fixture::google(), 'already_logged');
+		$check(['login', 'google', 'error', 'already_logged'], '예외로 중단된 로그인');
+		Fixture::login(null);
+
+		Fixture::startAuth('google');
+		$this->rejects(fn() => $callback(['error' => 'access_denied']), 'msg_google_access_denied');
+		$check(['login', 'google', 'cancel', 'access_denied'], '사용자 취소');
+		Fixture::startAuth('google');
+		$this->rejects(fn() => $callback(['error' => 'access_denied', 'state' => 'other']), 'msg_invalid_request');
+		$check(['login', 'google', 'error', 'invalid_state'], '위조된 취소');
+		$this->rejects(fn() => Fixture::google(['sub' => '']));
+		$check(['login', 'google', 'error', 'profile_error'], '프로필 조회 실패');
+		$this->rejects(fn() => Fixture::google([], 'admin'), 'msg_not_exist_type');
+		$check(['unknown', 'google', 'error', 'msg_not_exist_type'], '알 수 없는 타입');
+
+		DB::getInstance()->query("UPDATE `member` SET limit_date = ? WHERE member_srl = ?", [date('Ymd', time() + 86400) . '000000', $member_srl]);
+		\Rhymix\Framework\Cache::clearAll();
+		$this->rejects(fn() => Fixture::google());
+		$check(['login', 'google', 'error', 'login_failed'], '번역된 문구는 오류 코드로 저장하지 않는다');
+
+		\Rhymix\Modules\Sociallogin\Base::logRecord('somethingElse', new \stdClass);
+		$check(['unknown', '', '', ''], '알 수 없는 동작');
+	}
+
+	/** DB 오류의 문구에는 쿼리와 회원 정보가 들어 있을 수 있다. */
+	public function testDatabaseErrorIsNotLogged(): void
+	{
+		$controller = \Rhymix\Modules\Sociallogin\Controllers\Connect::getInstance();
+		$controller->act = 'procSocialloginCallback';
+		foreach ([new \Rhymix\Framework\Exceptions\DBError('SECRET-SQL'), new \Rhymix\Framework\Exceptions\QueryError('SECRET-SQL'), new \Rhymix\Framework\Helpers\DBResultHelper(-1, 'SECRET-SQL')] as $failure)
+		{
+			DB::getInstance()->query('DELETE FROM sociallogin_logs');
+			self::invoke($controller, '_logAuthResult', 'login', 'google', 'google', $failure);
+			$this->same([['login', 'google', 'error', 'login_failed']], Fixture::logs(), get_class($failure));
+			$content = Fixture::rows('SELECT content FROM sociallogin_logs')[0]->content;
+			$this->ok(!str_contains($content, 'SECRET-SQL') && str_contains($content, get_class($failure)), $content);
+		}
 	}
 }

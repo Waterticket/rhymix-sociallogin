@@ -8,8 +8,10 @@ use FileHandler;
 use MemberController;
 use MemberModel;
 use PointController;
+use Rhymix\Framework\Exceptions\DBError;
 use Rhymix\Framework\Exceptions\InvalidRequest;
 use Rhymix\Framework\Exception;
+use Rhymix\Framework\Helpers\DBResultHelper;
 use Rhymix\Modules\Sociallogin\Base;
 use Rhymix\Modules\Sociallogin\Models\Agreement as AgreementModel;
 use Rhymix\Modules\Sociallogin\Models\Config as ConfigModel;
@@ -215,112 +217,113 @@ class Connect extends Base
 		$redirect_url = $_SESSION['sociallogin_auth']['redirect'];
 		$redirect_url = $redirect_url ? Context::getRequestUri() . '?' . $redirect_url : Context::getRequestUri();
 
-		// 인증
-		$output = $oDriver->authenticate();
-		if ($output instanceof BaseObject && !$output->toBool())
-		{
-			$error = $output->getMessage();
-		}
-		else
-		{
-			$error = null;
-		}
+		$failure = null;
 		$msg = null;
-
-		// 인증 세션 제거
-		unset($_SESSION['sociallogin_auth']);
-
-		// SNS정보를 가져옴
-		if (!$error)
+		try
 		{
-			$output = $oDriver->getSNSUserInfo();
+			// 인증
+			$output = $oDriver->authenticate();
 			if ($output instanceof BaseObject && !$output->toBool())
 			{
-				$error = $output->getMessage();
-				// 오류시 토큰 파기 (롤백)
-				$oDriver->revokeToken(strval(self::getDriverAuthData($service)->token['access'] ?? ''));
+				$failure = $output;
 			}
-		}
 
-		// 등록 처리
-		if (!$error)
-		{
-			switch($type)
+			// 인증 세션 제거
+			unset($_SESSION['sociallogin_auth']);
+
+			// SNS정보를 가져옴
+			if (!$failure)
 			{
-				case 'register':
-					// 콜백을 직접 호출하거나 인증하는 동안 본인 확인이 만료된 경우
-					if (!UserModel::isRegisterVerified())
-					{
-						$error = lang('sociallogin.msg_register_auth_required');
-						break;
-					}
+				$output = $oDriver->getSNSUserInfo();
+				if ($output instanceof BaseObject && !$output->toBool())
+				{
+					$failure = $output;
+					// 오류시 토큰 파기 (롤백)
+					$oDriver->revokeToken(strval(self::getDriverAuthData($service)->token['access'] ?? ''));
+				}
+			}
 
-					$msg = 'msg_success_sns_register';
-
-					$output = $this->registerSns($oDriver);
-					if (!$output->toBool())
-					{
-						$error = $output->getMessage();
-					}
-					break;
-				case 'login':
-					// 로그인 후 페이지 이동 (회원 설정 참조). 가입하면 세션에서 mid가 지워지므로 먼저 계산
-					$redirect_url = self::getAfterLoginUrl();
-
-					$output = $this->loginSns($oDriver);
-					if (!$output->toBool())
-					{
-						$error = $output->getMessage();
-					}
-					break;
-				case 'recheck':
-					$recheckBool = $this->reCheckSns($oDriver, $type);
-					if(!$recheckBool)
-					{
-						$error = lang('sociallogin.msg_invalid_sns_account');
-					}
-
-					$target = $_SESSION['sociallogin_target'] ?? '';
-					if($target === 'dispMemberModifyPassword')
-					{
-						$redirect_url = getNotEncodedUrl('', 'mid', self::getMemberMid(), 'act', 'dispSocialloginMemberModifyPassword');
-					}
-					elseif($target === 'dispMemberLeave')
-					{
-						// 탈퇴는 가입할 때 사용한 SNS로 인증한 경우에만 허용
-						if($recheckBool && in_array($service, array_column(UserModel::getSignupSnsList($this->user->member_srl), 'service'), true))
+			// 등록 처리
+			if (!$failure)
+			{
+				switch($type)
+				{
+					case 'register':
+						// 콜백을 직접 호출하거나 인증하는 동안 본인 확인이 만료된 경우
+						if (!UserModel::isRegisterVerified())
 						{
-							$_SESSION['sociallogin_leave_auth'] = ['member_srl' => $this->user->member_srl, 'time' => time()];
+							$failure = self::_createError('msg_register_auth_required');
+							break;
+						}
+
+						$msg = 'msg_success_sns_register';
+
+						$output = $this->registerSns($oDriver);
+						if (!$output->toBool())
+						{
+							$failure = $output;
+						}
+						break;
+					case 'login':
+						// 로그인 후 페이지 이동 (회원 설정 참조). 가입하면 세션에서 mid가 지워지므로 먼저 계산
+						$redirect_url = self::getAfterLoginUrl();
+
+						$output = $this->loginSns($oDriver);
+						if (!$output->toBool())
+						{
+							$failure = $output;
+						}
+						break;
+					case 'recheck':
+						$recheckBool = $this->reCheckSns($oDriver, $type);
+						if(!$recheckBool)
+						{
+							$failure = self::_createError('msg_invalid_sns_account');
+						}
+
+						$target = $_SESSION['sociallogin_target'] ?? '';
+						if($target === 'dispMemberModifyPassword')
+						{
+							$redirect_url = getNotEncodedUrl('', 'mid', self::getMemberMid(), 'act', 'dispSocialloginMemberModifyPassword');
+						}
+						elseif($target === 'dispMemberLeave')
+						{
+							// 탈퇴는 가입할 때 사용한 SNS로 인증한 경우에만 허용
+							if($recheckBool && in_array($service, array_column(UserModel::getSignupSnsList($this->user->member_srl), 'service'), true))
+							{
+								$_SESSION['sociallogin_leave_auth'] = ['member_srl' => $this->user->member_srl, 'time' => time()];
+							}
+							else
+							{
+								$failure = self::_createError('msg_invalid_sns_account');
+							}
+							$redirect_url = getNotEncodedUrl('', 'mid', self::getMemberMid(), 'act', 'dispSocialloginMemberLeave');
 						}
 						else
 						{
-							$error = lang('sociallogin.msg_invalid_sns_account');
+							$redirect_url = getNotEncodedUrl('', 'mid', self::getMemberMid(), 'act', $target);
 						}
-						$redirect_url = getNotEncodedUrl('', 'mid', self::getMemberMid(), 'act', 'dispSocialloginMemberLeave');
-					}
-					else
-					{
-						$redirect_url = getNotEncodedUrl('', 'mid', self::getMemberMid(), 'act', $target);
-					}
 
-					break;
-				default:
-					$error = lang('sociallogin.msg_not_exist_type');
-					break;
+						break;
+					default:
+						$failure = self::_createError('msg_not_exist_type');
+						break;
+				}
 			}
+		}
+		catch (\Throwable $e)
+		{
+			$this->_logAuthResult($type, $service, $service, $e);
+			throw $e;
 		}
 
 		// 로그 기록
-		$info = new \stdClass;
-		$info->msg = $error ?: $msg;
-		$info->type = $type;
-		$info->sns = $service;
-		self::logRecord($this->act, $info);
+		$this->_logAuthResult($type, $service, $service, $failure, $msg);
 
 		// 오류
-		if ($error)
+		if ($failure)
 		{
-			throw new Exception($error);
+			throw new Exception($failure->getMessage());
 		}
 
 		if ($msg)
@@ -379,33 +382,43 @@ class Connect extends Base
 		$nonce = $_SESSION['sociallogin_one_tap_nonce'] ?? '';
 		unset($_SESSION['sociallogin_one_tap_nonce']);
 
+		// 로그인을 시작하지 않은 요청으로 인증 기록이 쌓이지 않도록, nonce가 없으면 기록하지 않고 중단
+		if ($nonce === '')
+		{
+			throw new Exception('sociallogin.msg_google_one_tap_failed');
+		}
+
 		$oDriver = $this->getDriver('google');
 		$credential = Context::get('credential');
-		$output = $oDriver->authenticateOneTap(is_string($credential) ? $credential : '', $nonce);
-		if ($output->toBool())
+		try
 		{
-			// 추가 정보를 입력하고 가입을 마친 후 이동할 주소에 사용
-			$current_mid = Context::get('current_mid');
-			$_SESSION['sociallogin_current']['mid'] = is_string($current_mid) ? $current_mid : '';
+			$output = $oDriver->authenticateOneTap(is_string($credential) ? $credential : '', $nonce);
+			if ($output->toBool())
+			{
+				// 추가 정보를 입력하고 가입을 마친 후 이동할 주소에 사용
+				$current_mid = Context::get('current_mid');
+				$_SESSION['sociallogin_current']['mid'] = is_string($current_mid) ? $current_mid : '';
 
-			$request_method = Context::getRequestMethod();
-			try
-			{
-				$output = $this->loginSns($oDriver);
+				$request_method = Context::getRequestMethod();
+				try
+				{
+					$output = $this->loginSns($oDriver);
+				}
+				finally
+				{
+					// 가입 처리 중 POST로 바뀐 요청 방식을 되돌려야 JSON으로 응답할 수 있음
+					Context::setRequestMethod($request_method);
+				}
 			}
-			finally
-			{
-				// 가입 처리 중 POST로 바뀐 요청 방식을 되돌려야 JSON으로 응답할 수 있음
-				Context::setRequestMethod($request_method);
-			}
+		}
+		catch (\Throwable $e)
+		{
+			$this->_logAuthResult('login', 'google', 'google One Tap', $e);
+			throw $e;
 		}
 
 		// 로그 기록
-		$info = new \stdClass;
-		$info->msg = $output->toBool() ? null : $output->getMessage();
-		$info->type = 'login';
-		$info->sns = 'google One Tap';
-		self::logRecord($this->act, $info);
+		$this->_logAuthResult('login', 'google', 'google One Tap', $output->toBool() ? null : $output);
 
 		if (!$output->toBool())
 		{
@@ -417,6 +430,46 @@ class Connect extends Base
 		{
 			$this->setRedirectUrl($after_login_url);
 		}
+	}
+
+	/**
+	 * 인증 기록에 남길 오류 코드를 붙인 오류. 언어 키를 오류 코드로 사용
+	 */
+	protected static function _createError(string $error_code): BaseObject
+	{
+		return (new BaseObject(-1, 'sociallogin.' . $error_code))->add('log_error_code', $error_code);
+	}
+
+	/**
+	 * 로그인, 등록, 재인증의 결과를 기록
+	 *
+	 * @param string $sns 기록의 내용에 표시할 이름
+	 * @param BaseObject|\Throwable|null $failure 실패한 처리 결과 또는 예외. 성공했으면 null
+	 */
+	protected function _logAuthResult(string $type, string $service, string $sns, ?object $failure, ?string $msg = null): void
+	{
+		$info = new \stdClass;
+		$info->type = $type;
+		$info->service = $service;
+		$info->sns = $sns;
+		$info->msg = $msg;
+		$info->result = self::RESULT_SUCCESS;
+		if ($failure)
+		{
+			// 라이브러리나 PHP의 예외, DB 오류에는 요청 내용이나 쿼리가 들어 있을 수 있으므로 종류만 기록
+			$is_message_safe = ($failure instanceof BaseObject || $failure instanceof Exception) && !($failure instanceof DBError) && !($failure instanceof DBResultHelper);
+			$info->msg = $is_message_safe ? $failure->getMessage() : get_class($failure);
+			$info->result = ($failure instanceof BaseObject ? $failure->get('log_result') : null) ?: self::RESULT_ERROR;
+
+			// BaseObject의 문구는 이미 번역되어 있으므로, 회원 모듈처럼 오류 코드를 붙이지 않은 곳의 오류는 처리 종류로 구분
+			$info->error_code = self::normalizeErrorCode(match (true)
+			{
+				$failure instanceof BaseObject => $failure->get('log_error_code'),
+				$failure instanceof InvalidRequest => 'invalid_request',
+				default => $info->msg,
+			}, $type . '_failed');
+		}
+		self::logRecord($this->act, $info);
 	}
 
 	/**
@@ -686,7 +739,8 @@ class Connect extends Base
 			{
 				// 리턴시에도 세션값을 비워줘야함
 				unset($_SESSION['tmp_sociallogin_input_add_info']);
-				throw new Exception($exception->getMessage());
+				// DB 오류는 인증 기록에 문구가 남지 않도록 종류를 유지
+				throw $exception instanceof DBError ? $exception : new Exception($exception->getMessage());
 			}
 			unset($_SESSION['tmp_sociallogin_input_add_info']);
 
@@ -891,7 +945,7 @@ class Connect extends Base
 				{
 					$_SESSION['auth_member_srl'] = $member_info->member_srl;
 
-					return $this->setRedirectUrl(getNotEncodedUrl('', 'act', 'dispMemberResendAuthMail'), new BaseObject(-1, 'msg_user_not_confirmed'));
+					return $this->setRedirectUrl(getNotEncodedUrl('', 'act', 'dispMemberResendAuthMail'), (new BaseObject(-1, 'msg_user_not_confirmed'))->add('log_error_code', 'msg_user_not_confirmed'));
 				}
 			}
 

@@ -50,6 +50,13 @@ abstract class TestCase
 		return strval($message);
 	}
 
+	/** 드라이버가 돌려준 오류에 인증 기록용 결과와 오류 코드가 있는지 확인한다. */
+	protected function failsWith(string $result, string $error_code, callable $callback, string $label = ''): void
+	{
+		$output = $callback();
+		$this->same([false, $result, $error_code], [$output->toBool(), $output->get('log_result'), $output->get('log_error_code')], trim($label . ' 결과와 오류 코드'));
+	}
+
 	/** 언어 키와 이미 번역된 문구를 같은 형태로 바꾼다. */
 	protected static function text(string $message): string
 	{

@@ -1,6 +1,7 @@
 @include('_header')
 
 <div class="sl-admin">
+	@include('_legacy_log_notice')
 	@include('_apple_file_notice')
 	@include('_setup_guide')
 

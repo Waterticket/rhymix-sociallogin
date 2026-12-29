@@ -46,7 +46,8 @@ class GoogleOneTapTest extends TestCase
 		$this->same('', strval($output->getRedirectUrl()), '보고 있던 페이지를 유지한다');
 		$sns = Fixture::rows('SELECT * FROM sociallogin')[0];
 		$this->same(['old-access', 'old-refresh'], [Token::decrypt($sns->access_token), Token::decrypt($sns->refresh_token)]);
-		$this->same('login', Fixture::rows('SELECT category FROM sociallogin_log')[0]->category);
+		$this->same([['login', 'google', 'success', '']], Fixture::logs());
+		$this->ok(str_contains(Fixture::rows('SELECT content FROM sociallogin_logs')[0]->content, 'google One Tap'), '내용에서는 One Tap을 구분한다');
 	}
 
 	public function testSignup(): void
@@ -69,6 +70,7 @@ class GoogleOneTapTest extends TestCase
 		Fixture::member(['email_address' => 'sns@test.invalid']);
 		$this->rejects(fn() => $this->_login($this->_token()), 'msg_can_not_sns_login_by_email');
 		$this->same([0, 0], [Session::getMemberSrl(), Fixture::count('sociallogin')]);
+		$this->same([['login', 'google', 'error', 'msg_can_not_sns_login_by_email']], Fixture::logs());
 	}
 
 	public function testForgedTokens(): void
@@ -86,6 +88,7 @@ class GoogleOneTapTest extends TestCase
 		{
 			$this->rejects(fn() => $this->_login($token), 'msg_google_one_tap_failed', $label);
 			$this->same(0, Session::getMemberSrl(), $label);
+			$this->same(['login', 'google', 'error', 'google_one_tap_failed'], Fixture::logs()[0], $label);
 		}
 	}
 
@@ -98,6 +101,7 @@ class GoogleOneTapTest extends TestCase
 		Fixture::login(null);
 		$this->rejects(fn() => Fixture::call('Connect', 'procSocialloginGoogleOneTap', ['credential' => $token]), 'msg_google_one_tap_failed');
 		$this->same(0, Session::getMemberSrl());
+		$this->same([['login', 'google', 'success', '']], Fixture::logs(), 'nonce가 없는 요청은 기록하지 않는다');
 	}
 
 	public function testDisabledSettings(): void

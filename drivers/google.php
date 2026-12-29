@@ -52,9 +52,20 @@ class Google extends Base
 	function authenticate()
 	{
 		// 위변조 체크
-		if (!\Context::get('code') || \Context::get('state') !== $_SESSION['sociallogin_auth']['state'])
+		if (\Context::get('state') !== $_SESSION['sociallogin_auth']['state'])
 		{
-			return new \BaseObject(-1, 'msg_invalid_request');
+			return $this->_createError('msg_invalid_request', 'invalid_state');
+		}
+
+		// 사용자가 동의를 취소했거나 Google에서 오류를 반환한 경우
+		if ($error = $this->_getCallbackError())
+		{
+			return $error;
+		}
+
+		if (!\Context::get('code'))
+		{
+			return $this->_createError('msg_invalid_request', 'invalid_request');
 		}
 
 		// API 요청 : 엑세스 토큰
@@ -68,7 +79,7 @@ class Google extends Base
 
 		if (empty($token['access_token']))
 		{
-			return new \BaseObject(-1, 'msg_errer_api_connect');
+			return $this->_createError('msg_errer_api_connect', $this->lastErrorCode, 'token_error');
 		}
 
 		// 토큰 삽입
@@ -93,7 +104,7 @@ class Google extends Base
 		}
 		catch (\Throwable $e)
 		{
-			return new \BaseObject(-1, 'sociallogin.msg_google_one_tap_failed');
+			return $this->_createError('sociallogin.msg_google_one_tap_failed', 'google_one_tap_failed');
 		}
 
 		\Rhymix\Modules\Sociallogin\Base::setDriverAuthData('google', 'token', ['access' => null, 'refresh' => null]);
@@ -112,7 +123,7 @@ class Google extends Base
 		$serviceAccessData = \Rhymix\Modules\Sociallogin\Base::getDriverAuthData('google');
 		if (!$serviceAccessData->token['access'])
 		{
-			return new \BaseObject(-1, 'msg_errer_api_connect');
+			return $this->_createError('msg_errer_api_connect', 'token_error');
 		}
 
 		// API 요청 : 프로필
@@ -121,7 +132,7 @@ class Google extends Base
 		// 프로필 데이터가 없다면 오류
 		if (empty($profile['sub']))
 		{
-			return new \BaseObject(-1, 'msg_errer_api_connect');
+			return $this->_createError('msg_errer_api_connect', $this->lastErrorCode, 'profile_error');
 		}
 
 		$this->_setProfile($profile);

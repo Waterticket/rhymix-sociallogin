@@ -27,8 +27,14 @@ class LogCleaner extends Base
 			return;
 		}
 
+		// 모듈을 업데이트하기 전에는 인증 기록 테이블이 없음
+		if (!DB::getInstance()->isTableExists('sociallogin_logs'))
+		{
+			return;
+		}
+
 		$output = executeQuery('sociallogin.deleteLogRecordLess', [
-			'regdate_less' => date('YmdHis', strtotime(sprintf('-%d day', $days))),
+			'regdate_less' => date('Y-m-d H:i:s', strtotime(sprintf('-%d day', $days))),
 		]);
 		if (!$output->toBool())
 		{
