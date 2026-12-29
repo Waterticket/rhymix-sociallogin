@@ -148,12 +148,14 @@ class InstallTest extends TestCase
 	{
 		$db = DB::getInstance();
 		$installed = $this->_createQuery('sociallogin_logs');
+		// MySQL 8.0은 정수의 표시 너비를 생략하고, MariaDB는 숫자 기본값에 따옴표를 붙이지 않는다
+		$normalized = preg_replace(['/\bbigint\(\d+\)/', "/DEFAULT '0'/"], ['bigint', 'DEFAULT 0'], $installed);
 		foreach ([
-			'`log_srl` bigint(20) NOT NULL AUTO_INCREMENT', 'PRIMARY KEY (`log_srl`)', "`member_srl` bigint(20) NOT NULL DEFAULT 0",
+			'`log_srl` bigint NOT NULL AUTO_INCREMENT', 'PRIMARY KEY (`log_srl`)', "`member_srl` bigint NOT NULL DEFAULT 0",
 			'`regdate` datetime NOT NULL', 'KEY `idx_service_regdate` (`service`,`regdate`)', 'KEY `idx_category_regdate` (`category`,`regdate`)',
 		] as $definition)
 		{
-			$this->ok(str_contains(str_replace("DEFAULT '0'", 'DEFAULT 0', $installed), $definition), "{$definition}: {$installed}");
+			$this->ok(str_contains($normalized, $definition), "{$definition}: {$installed}");
 		}
 		$this->ok(!str_contains($installed, 'micro_time') && !str_contains($installed, 'idx_result_regdate'), $installed);
 
