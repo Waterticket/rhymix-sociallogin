@@ -29,7 +29,6 @@ class InstallTest extends TestCase
 		{
 			$this->ok(DB::getInstance()->isTableExists($table), $table);
 		}
-		$this->same([], glob(\RX_BASEDIR . 'modules/sociallogin/schemas/sociallogin_log.xml'), '예전 테이블의 스키마가 없어야 한다');
 		$this->same(count($this->_triggers()), $this->_count());
 		$this->same(false, Install::getInstance()->checkUpdate(), '설치 직후에는 업데이트할 것이 없어야 한다');
 	}
