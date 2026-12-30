@@ -46,7 +46,7 @@ class User extends Base
 	}
 
 	/**
-	 * @brief SNS 관리
+	 * @brief SNS 로그인 관리
 	 */
 	public function dispSocialloginSnsManage()
 	{
@@ -87,6 +87,7 @@ class User extends Base
 		}
 		Context::set('sns_services', $sns_services);
 
+		\MemberView::setMemberPageBrowserTitle(lang('sociallogin.sns_manage'));
 		$this->setTemplateFile('sns_manage');
 	}
 
@@ -192,6 +193,7 @@ class User extends Base
 
 		Context::set('sns_services', $sns_services);
 
+		\MemberView::setMemberPageBrowserTitle(lang('sociallogin.sns_profile'));
 		$this->setTemplateFile('sns_profile');
 	}
 	
@@ -902,6 +904,7 @@ class User extends Base
 		// SNS 추가 연결은 SNS로 가입한 회원이 아니면 비밀번호로도 본인 확인 가능
 		Context::set('use_password_auth', $_SESSION['sociallogin_target'] === 'dispSocialloginSnsManage' && !UserModel::getSignupSnsList(Session::getMemberSrl()));
 
+		\MemberView::setMemberPageBrowserTitle(lang(Context::get('use_password_auth') ? 'sociallogin.recheck_password_title' : 'sociallogin.recheck_sns_title'));
 		$this->setTemplateFile('recheck_auth');
 	}
 
@@ -967,6 +970,7 @@ class User extends Base
 			Context::set('identifier', 'email_address');
 			Context::set('formValue', $member_info->email_address);
 		}
+		\MemberView::setMemberPageBrowserTitle(lang('cmd_modify_member_password'));
 		// Set a template file
 		$this->setTemplateFile('modify_password');
 	}
@@ -1060,6 +1064,7 @@ class User extends Base
 			return;
 		}
 
+		\MemberView::setMemberPageBrowserTitle(lang('sociallogin.delete_member_info'));
 		$this->setTemplateFile('delete_member');
 	}
 

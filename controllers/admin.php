@@ -58,6 +58,7 @@ class Admin extends Base
 		Context::set('period_list', array_keys(Dashboard::PERIODS));
 		Context::set('setup_guide', Service::getSetupGuide($service_list));
 
+		Context::addBrowserTitle(lang('sociallogin.cmd_dashboard'));
 		$this->setTemplateFile('dashboard');
 	}
 
@@ -97,6 +98,7 @@ class Admin extends Base
 		Context::set('manual_index_url', Service::MANUAL_INDEX_URL);
 		Context::set('setup_guide', Service::getSetupGuide($service_list));
 
+		Context::addBrowserTitle(lang('sociallogin.service_setting'));
 		$this->setTemplateFile('service_list');
 	}
 
@@ -135,6 +137,7 @@ class Admin extends Base
 			Context::set('has_apple_file', $service === 'apple' && self::_getAppleSecurityFile());
 		}
 
+		Context::addBrowserTitle(lang(Context::get('is_new') ? 'sociallogin.cmd_add_service' : 'sociallogin.cmd_edit_service'));
 		$this->setTemplateFile($is_oidc ? 'service_form_oidc' : 'service_form');
 	}
 
@@ -163,6 +166,7 @@ class Admin extends Base
 		Context::set('console_url', Service::CONSOLE_URLS[$service] ?? '');
 		Context::set('urls_to_register', Service::getUrlsToRegister($service));
 
+		Context::addBrowserTitle(lang('sociallogin.service_step_test'));
 		$this->setTemplateFile('service_test');
 	}
 
@@ -178,6 +182,7 @@ class Admin extends Base
 		Context::set('is_google_enabled', in_array('google', self::getConfig()->sns_services, true));
 		Context::set('setup_guide', Service::getSetupGuide());
 
+		Context::addBrowserTitle(lang('sociallogin.cmd_environment_setting'));
 		$this->setTemplateFile('setting');
 	}
 
@@ -236,6 +241,7 @@ class Admin extends Base
 		Context::set('log_record_list', $output->data ?? []);
 		Context::set('page_navigation', $output->page_navigation ?? null);
 
+		Context::addBrowserTitle(lang('sociallogin.cmd_log_record'));
 		$this->setTemplateFile('log_record');
 	}
 
@@ -268,12 +274,14 @@ class Admin extends Base
 		Context::set('sns_list', $output->data);
 		Context::set('page_navigation', $output->page_navigation);
 
+		Context::addBrowserTitle(lang('sociallogin.sns_list'));
 		$this->setTemplateFile('sns_list');
 	}
 
 	function dispSocialloginAdminMigration()
 	{
 		Context::set('exists_sociallogin', DB::getInstance()->isTableExists('sociallogin'));
+		Context::addBrowserTitle(lang('sociallogin.cmd_social_migration'));
 		$this->setTemplateFile('migration');
 	}
 
